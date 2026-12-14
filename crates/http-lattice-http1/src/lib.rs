@@ -32,6 +32,11 @@ impl<P: StreamProvider, C: Clock> Http1Client<P, C> {
         Self { provider, clock }
     }
 
+    /// Clock used by this client's absolute deadlines.
+    pub fn clock(&self) -> &C {
+        &self.clock
+    }
+
     async fn exchange(&self, request: Request, limit: usize) -> io::Result<Response> {
         let head = codec::encode_request(&request)?;
         let OpenedStream {
