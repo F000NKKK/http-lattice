@@ -30,9 +30,7 @@ fn valid_host(value: &[u8]) -> bool {
         return false;
     };
     let valid_port = |port: &str| {
-        !port.is_empty()
-            && port.bytes().all(|b| b.is_ascii_digit())
-            && port.parse::<u16>().is_ok()
+        !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok()
     };
     if let Some(rest) = value.strip_prefix('[') {
         let Some((address, suffix)) = rest.split_once(']') else {
@@ -118,7 +116,9 @@ fn status(line: &[u8]) -> io::Result<(Version, StatusCode)> {
     let code = line.get(9..12).ok_or_else(|| invalid("missing status"))?;
     if !code.iter().all(u8::is_ascii_digit)
         || line.get(12) != Some(&b' ')
-        || line[13..].iter().any(|&b| b != b'\t' && (b < 32 || b == 127))
+        || line[13..]
+            .iter()
+            .any(|&b| b != b'\t' && (b < 32 || b == 127))
     {
         return Err(invalid("invalid HTTP status line"));
     }
@@ -235,8 +235,14 @@ async fn chunked<R: AsyncRead>(
             if trailers.iter().any(|field| {
                 matches!(
                     field.name(),
-                    "transfer-encoding" | "content-length" | "host" | "connection"
-                        | "trailer" | "upgrade" | "content-encoding" | "content-type"
+                    "transfer-encoding"
+                        | "content-length"
+                        | "host"
+                        | "connection"
+                        | "trailer"
+                        | "upgrade"
+                        | "content-encoding"
+                        | "content-type"
                 )
             }) {
                 return Err(invalid("forbidden HTTP trailer"));

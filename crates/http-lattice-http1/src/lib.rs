@@ -71,4 +71,3 @@ impl<P: StreamProvider, C: Clock> HttpClient for Http1Client<P, C> {
         }
     }
 }
-

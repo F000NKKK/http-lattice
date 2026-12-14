@@ -55,9 +55,9 @@ impl RequestTarget {
                 {
                     return Err(invalid());
                 }
-            } else if !byte.is_ascii_alphanumeric()
+            } else if !byte.is_ascii_alphanumeric() && !b"-._~!            } else if !byte.is_ascii_alphanumeric()
                 && !b"-._~!$&'()*+,;=:@/?".contains(&byte)
-            {
+            {'()*+,;=:@/?".contains(&byte) {
                 return Err(invalid());
             }
         }
