@@ -9,14 +9,12 @@ description = "HTTP/1.1 client engine over Async Lattice I/O."
 
 [features]
 default = []
-tls = ["dep:tls-lattice"]
+tls = ["http-lattice-platform/tls"]
 
 [dependencies]
 async-lattice.workspace = true
-transport-lattice.workspace = true
-tls-lattice = { workspace = true, optional = true }
 http-lattice-model.workspace = true
-http-lattice-platform.workspace = true
+http-lattice-platform = { workspace = true, features = ["tcp"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 async-lattice = { workspace = true, features = ["native"] }

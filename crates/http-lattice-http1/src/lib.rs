@@ -4,7 +4,6 @@
 
 mod codec;
 mod pool;
-mod provider;
 
 use std::{
     io,
@@ -16,10 +15,11 @@ use async_lattice::runtime::timer::{Clock, TimeoutResult, timeout_at};
 use http_lattice_model::{Request, Response};
 use http_lattice_platform::{HttpClient, StreamProvider};
 
-use pool::{Connection, Pool};
-pub use provider::TcpProvider;
+pub use http_lattice_platform::TcpProvider;
 #[cfg(feature = "tls")]
-pub use provider::TlsProvider;
+pub use http_lattice_platform::TlsProvider;
+
+use pool::{Connection, Pool};
 
 /// HTTP/1.1 client with a fixed transport endpoint and caller-owned clock.
 /// Sequential reuse is opt-in. No redirect, upgrade or automatic retry.

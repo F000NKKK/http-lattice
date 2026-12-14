@@ -82,3 +82,12 @@ tasks or a queue. The caller must serialize output and retire the transport
 on any inbound error. This initial client engine is conservative: malformed
 stream messages terminate the connection, and full transport integration,
 interoperability, timeout and scheduling tests remain necessary.
+
+## Shared connected-stream providers
+
+TCP and TLS providers live in the platform crate, behind independent
+transport features. HTTP/1.1 reuses the same implementations. The TLS
+provider checks the selected ALPN before exposing the duplex stream:
+HTTP/1.1 permits absent ALPN, whereas HTTP/2 requires exactly h2.
+The caller still owns handshake configuration, trust and endpoint policy.
+This does not yet implement the HTTP/2 asynchronous exchange driver.

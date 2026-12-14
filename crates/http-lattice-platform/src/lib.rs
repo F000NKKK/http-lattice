@@ -11,6 +11,14 @@ use std::{
 use async_lattice::io::{AsyncRead, AsyncWrite};
 use http_lattice_model::{Request, Response};
 
+#[cfg(feature = "tcp")]
+mod provider;
+
+#[cfg(feature = "tls")]
+pub use provider::{HttpAlpn, TlsProvider};
+#[cfg(feature = "tcp")]
+pub use provider::TcpProvider;
+
 /// HTTP client configured for a caller-selected endpoint and transport.
 /// Implementations must bound the response body while receiving it and
 /// enforce the absolute deadline across connection and response processing.

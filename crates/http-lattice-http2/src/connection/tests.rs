@@ -108,7 +108,13 @@ fn incremental_input_preserves_suffix_and_waits_for_payload() {
     let settings = Header::new(6, Kind::SETTINGS, 0, zero).unwrap().encode();
     let ping = Header::new(8, Kind::PING, 0, zero).unwrap().encode();
     let mut bytes = settings.to_vec();
-    bytes.extend_from_slice(&Setting { id: 5, value: 32768 }.encode());
+    bytes.extend_from_slice(
+        &Setting {
+            id: 5,
+            value: 32768,
+        }
+        .encode(),
+    );
     bytes.extend_from_slice(&ping);
     bytes.extend_from_slice(b"12345678");
 
@@ -153,7 +159,11 @@ fn pre_parsed_frame_cannot_bypass_local_limit() {
         Kind::SETTINGS,
         0,
         zero,
-        &Setting { id: 5, value: 32768 }.encode(),
+        &Setting {
+            id: 5,
+            value: 32768,
+        }
+        .encode(),
     )
     .unwrap();
     let length = DEFAULT_MAX_FRAME_SIZE + 1;

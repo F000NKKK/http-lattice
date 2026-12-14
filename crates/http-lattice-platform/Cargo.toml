@@ -7,6 +7,13 @@ license.workspace = true
 repository.workspace = true
 description = "Runtime-neutral HTTP and connected-stream contracts."
 
+[features]
+default = []
+tcp = ["dep:transport-lattice"]
+tls = ["tcp", "dep:tls-lattice"]
+
 [dependencies]
 async-lattice.workspace = true
 http-lattice-model.workspace = true
+transport-lattice = { workspace = true, optional = true }
+tls-lattice = { workspace = true, optional = true }
