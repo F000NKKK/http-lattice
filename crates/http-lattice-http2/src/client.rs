@@ -70,9 +70,8 @@ impl<P: StreamProvider, C: Clock> Http2Client<P, C> {
         }
         let mut config = self.config.clone();
         config.max_streams = 1;
-        let (session, preface) =
-            ClientConnection::new(self.authority.clone(), self.scheme, config)
-                .map_err(invalid_session)?;
+        let (session, preface) = ClientConnection::new(self.authority.clone(), self.scheme, config)
+            .map_err(invalid_session)?;
         let opened = self.provider.open().await?;
         let exchange = exchange(
             opened.reader,

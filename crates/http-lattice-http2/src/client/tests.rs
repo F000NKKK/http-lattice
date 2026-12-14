@@ -129,7 +129,13 @@ fn fragmented_exchange_obeys_window_and_emits_control_frames() {
     let setting = Setting { id: 4, value: 2 };
     wire(&mut response, Kind::SETTINGS, 0, 0, &setting.encode());
     wire(&mut response, Kind::SETTINGS, 1, 0, &[]);
-    wire(&mut response, Kind::WINDOW_UPDATE, 0, 1, &2u32.to_be_bytes());
+    wire(
+        &mut response,
+        Kind::WINDOW_UPDATE,
+        0,
+        1,
+        &2u32.to_be_bytes(),
+    );
     wire(&mut response, Kind::HEADERS, 4, 1, b"\x88");
     wire(&mut response, Kind::DATA, 1, 1, b"ok");
     let client = client(response);
@@ -143,7 +149,9 @@ fn fragmented_exchange_obeys_window_and_emits_control_frames() {
     let mut ack = false;
     let mut ended = false;
     while !bytes.is_empty() {
-        let (frame, suffix) = Frame::parse(bytes, DEFAULT_MAX_FRAME_SIZE).unwrap().unwrap();
+        let (frame, suffix) = Frame::parse(bytes, DEFAULT_MAX_FRAME_SIZE)
+            .unwrap()
+            .unwrap();
         if frame.header().kind() == Kind::DATA {
             assert!(frame.payload().len() <= 2);
             data.extend_from_slice(frame.payload());
