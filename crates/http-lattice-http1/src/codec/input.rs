@@ -71,13 +71,35 @@ impl<R: AsyncRead> Input<R> {
 
     pub(super) async fn exact(&mut self, mut count: usize, out: &mut Vec<u8>) -> io::Result<()> {
         while count != 0 {
-            if self.consumed == self.bytes.len() && !self.fill().await? {
+            let available = self.bytes.len() - self.consumed;
+            if available != 0 {
+                let take = count.min(available);
+                out.extend_from_slice(&self.bytes[self.consumed..self.consumed + take]);
+                self.consumed += take;
+                count -= take;
+                continue;
+            }
+
+            // Read directly into the final body when the reader's entire
+            // allowed append range fits within the remaining message.
+            // Otherwise retain read-ahead in the input buffer.
+            if out.len() == out.capacity() {
+                out.reserve(count.min(CHUNK));
+            }
+            let spare = out.capacity() - out.len();
+            if spare <= count {
+                let before = out.len();
+                let read = self.reader.read_append(out).await?;
+                if read > spare || out.len().checked_sub(before) != Some(read) {
+                    return Err(invalid("invalid HTTP transport read"));
+                }
+                if read == 0 {
+                    return Err(io::ErrorKind::UnexpectedEof.into());
+                }
+                count -= read;
+            } else if !self.fill().await? {
                 return Err(io::ErrorKind::UnexpectedEof.into());
             }
-            let take = count.min(self.bytes.len() - self.consumed);
-            out.extend_from_slice(&self.bytes[self.consumed..self.consumed + take]);
-            self.consumed += take;
-            count -= take;
         }
         Ok(())
     }
@@ -110,5 +132,81 @@ impl<R: AsyncRead> Input<R> {
                 return Ok(());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        future::Future,
+        task::{Context, Poll, Waker},
+    };
+
+    struct Reader<'a> {
+        remaining: &'a [u8],
+        destination: Option<usize>,
+    }
+
+    impl AsyncRead for Reader<'_> {
+        async fn read_append(&mut self, out: &mut Vec<u8>) -> io::Result<usize> {
+            self.destination = Some(out.as_ptr() as usize);
+            let count = self.remaining.len().min(out.capacity() - out.len());
+            out.extend_from_slice(&self.remaining[..count]);
+            self.remaining = &self.remaining[count..];
+            Ok(count)
+        }
+    }
+
+    fn immediate<T>(future: impl Future<Output = T>) -> T {
+        let mut future = std::pin::pin!(future);
+        match future
+            .as_mut()
+            .poll(&mut Context::from_waker(Waker::noop()))
+        {
+            Poll::Ready(value) => value,
+            Poll::Pending => panic!("in-memory read unexpectedly pending"),
+        }
+    }
+
+    #[test]
+    fn exact_reads_into_the_final_allocation() {
+        let mut body = Vec::with_capacity(CHUNK);
+        let capacity = body.capacity();
+        let data = vec![42; capacity];
+        let mut input = Input::new(Reader {
+            remaining: &data,
+            destination: None,
+        });
+        let ptr = body.as_ptr() as usize;
+        immediate(input.exact(capacity, &mut body)).unwrap();
+        assert_eq!(input.reader.destination, Some(ptr));
+        assert_eq!(body.as_ptr() as usize, ptr);
+        assert_eq!(body, data);
+        assert!(input.bytes.is_empty());
+    }
+
+    #[test]
+    fn exact_preserves_read_ahead_at_message_boundary() {
+        let mut input = Input::new(Reader {
+            remaining: b"abcNEXT\r\n",
+            destination: None,
+        });
+        let mut body = Vec::with_capacity(CHUNK);
+        immediate(input.exact(3, &mut body)).unwrap();
+        assert_eq!(body, b"abc");
+        assert_eq!(immediate(input.line(16)).unwrap(), b"NEXT");
+    }
+
+    #[test]
+    fn direct_read_reports_premature_eof() {
+        let mut body = Vec::with_capacity(CHUNK);
+        let capacity = body.capacity();
+        let mut input = Input::new(Reader {
+            remaining: b"short",
+            destination: None,
+        });
+        let error = immediate(input.exact(capacity, &mut body)).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
     }
 }
