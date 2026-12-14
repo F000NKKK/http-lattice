@@ -172,7 +172,19 @@ fn deadline_and_authority_rejection_do_not_open_transport() {
     let now = client.clock().now();
     let error = immediate(client.execute(request(b""), now, 0)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::TimedOut);
-    let mut wrong = request(b"");
+    let mut duplicate = request(b"");
+    duplicate
+        .headers
+        .insert("host", b"other".as_slice())
+        .unwrap();
+    let error =
+        immediate(client.execute(duplicate, now + Duration::from_secs(1), 0)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    let mut wrong = Request::new(
+        Method::new("GET").unwrap(),
+        RequestTarget::new("/").unwrap(),
+        Vec::new(),
+    );
     wrong.headers.insert("host", b"other".as_slice()).unwrap();
     let error = immediate(client.execute(wrong, now + Duration::from_secs(1), 0)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
