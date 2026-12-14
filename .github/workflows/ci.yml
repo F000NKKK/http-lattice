@@ -21,6 +21,6 @@ jobs:
         shell: bash
         run: |
           deps=$(cargo tree -p http-lattice --all-features -e normal --prefix none --format '{p}')
-          if printf '%s\n' "$deps" | grep -E '^(tokio|async-io|hyper-util|async-executor|smol) v'; then
+          if printf '%s\n' "$deps" | grep -E '^(tokio|async-io|hyper|hyper-util|http|http-body-util|bytes|async-executor|smol) v'; then
             exit 1
           fi

@@ -1,16 +1,15 @@
 # HTTP Lattice
 
-A shared HTTP model, platform contracts and protocol-specific engines.
+A standalone networking SDK component with its own HTTP model, transport
+contracts and version-specific protocol engines. The initial HTTP/1.1
+client owns its wire codec, uses Async Lattice I/O and optionally runs
+over TLS Lattice. No Hyper, http, bytes, Tokio or async-io dependency is
+required for this path. HTTP model and codec have no third-party parser.
 
-The initial HTTP/1.1 client uses Hyper's protocol engine over Async Lattice
-I/O, with Transport Lattice TCP and optional TLS Lattice duplex sessions.
-No Tokio, hyper-util, implicit executor or thread is used. The application
-supplies a fixed endpoint, a trust policy for HTTPS, and a monotonic clock.
-The one-shot client accepts origin-form requests with Host, enforces an
-absolute deadline and bounds response bodies during reception.
-
-This is not yet a full general HTTP client: pooling, redirects, upgrades,
-streaming public bodies, HTTP/2, HTTP/3 and inbound HTTP are not implemented.
-The bridge uses bounded reusable byte buffers and boxed in-flight operations.
+Scope: one-shot origin-form requests; fixed, chunked and close-delimited
+responses; bounded headers and bodies; strict framing and one deadline.
+Chunk extensions, upgrades, pooling, general URI/URL handling, streaming
+public bodies, HTTP/2, HTTP/3 and inbound HTTP are not implemented yet.
+No application framework services belong in this networking SDK.
 
 [Architecture](ARCHITECTURE.md) · [Русский](README.ru.md)

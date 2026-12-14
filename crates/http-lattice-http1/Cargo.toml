@@ -17,9 +17,6 @@ transport-lattice.workspace = true
 tls-lattice = { workspace = true, optional = true }
 http-lattice-model.workspace = true
 http-lattice-platform.workspace = true
-hyper.workspace = true
-http-body-util.workspace = true
-bytes.workspace = true
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 async-lattice = { workspace = true, features = ["native"] }
