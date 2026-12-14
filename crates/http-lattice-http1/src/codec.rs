@@ -1,8 +1,8 @@
 //! Strict one-shot HTTP/1 message framing.
 
-use std::io;
+use std::io::{self, IoSlice};
 
-use async_lattice::io::{AsyncRead, AsyncWrite, write_all};
+use async_lattice::io::{AsyncRead, AsyncWrite, write_all_vectored};
 use http_lattice_model::{
     Header, Headers, Request, Response, StatusCode, Version,
     semantics::{
@@ -220,6 +220,12 @@ fn close_requested(headers: &Headers) -> bool {
     })
 }
 
+// Borrow both existing ranges; the transport chooses gather or scalar I/O.
+async fn write_message(writer: &mut impl AsyncWrite, head: &[u8], body: &[u8]) -> io::Result<()> {
+    write_all_vectored(writer, &mut [IoSlice::new(head), IoSlice::new(body)]).await?;
+    writer.flush().await
+}
+
 pub(super) async fn exchange(
     input: &mut Input<impl AsyncRead>,
     writer: &mut impl AsyncWrite,
@@ -227,9 +233,7 @@ pub(super) async fn exchange(
     request: &Request,
     limit: usize,
 ) -> io::Result<(Response, bool)> {
-    write_all(writer, request_head).await?;
-    write_all(writer, &request.body).await?;
-    writer.flush().await?;
+    write_message(writer, request_head, &request.body).await?;
     for _ in 0..=8 {
         let (version, status, headers) = head(input).await?;
         let framing = framing(request.method.as_str(), version, status, &headers)?;

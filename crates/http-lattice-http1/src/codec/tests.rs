@@ -250,3 +250,89 @@ fn server_rejects_missing_host_and_unsupported_request_form() {
         assert!(immediate(reader.read(0)).is_err());
     }
 }
+
+#[test]
+fn exchange_keeps_head_and_body_borrowed_on_vectored_short_write() {
+    struct Gather {
+        body: usize,
+        head: usize,
+        calls: usize,
+        bytes: Vec<u8>,
+        flushed: bool,
+    }
+
+    impl AsyncWrite for Gather {
+        async fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+            Err(io::Error::other("expected borrowed vectored write"))
+        }
+
+        async fn write_vectored<'a>(
+            &'a mut self,
+            buffers: &'a [io::IoSlice<'a>],
+        ) -> io::Result<usize> {
+            self.calls += 1;
+            if self.calls == 1 {
+                assert_eq!(buffers.len(), 2);
+                assert_eq!(buffers[0].as_ptr() as usize, self.head);
+                assert_eq!(buffers[1].as_ptr() as usize, self.body);
+                self.bytes.extend_from_slice(&buffers[0]);
+                self.bytes.push(buffers[1][0]);
+                Ok(buffers[0].len() + 1)
+            } else {
+                assert_eq!(self.calls, 2);
+                assert_eq!(buffers.len(), 1);
+                assert_eq!(buffers[0].as_ptr() as usize, self.body + 1);
+                self.bytes.extend_from_slice(&buffers[0]);
+                Ok(buffers[0].len())
+            }
+        }
+
+        async fn flush(&mut self) -> io::Result<()> {
+            self.flushed = true;
+            Ok(())
+        }
+    }
+
+    let request = request("POST");
+    let head = encode_request(&request, false).unwrap();
+    let mut writer = Gather {
+        body: request.body.as_ptr() as usize,
+        head: head.as_ptr() as usize,
+        calls: 0,
+        bytes: Vec::new(),
+        flushed: false,
+    };
+    let mut input = Input::new(Reader {
+        remaining: b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n",
+        chunk: 4096,
+    });
+    let _ = immediate(exchange(&mut input, &mut writer, &head, &request, 0)).unwrap();
+    assert_eq!(writer.calls, 2);
+    assert_eq!(
+        writer.bytes,
+        [head.as_slice(), request.body.as_slice()].concat()
+    );
+    assert!(writer.flushed);
+}
+
+#[test]
+fn chunked_post_keeps_the_next_request_boundary_with_read_ahead() {
+    let wire = b"POST /first HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n1\r\nc\r\n0\r\nx-check: yes\r\n\r\nPOST /next HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\n\r\nxyz";
+    for chunk in 1..=wire.len() {
+        let mut reader = crate::RequestReader::new(Reader {
+            remaining: wire,
+            chunk,
+        });
+        let first = immediate(reader.read(3)).unwrap().unwrap();
+        let second = immediate(reader.read(3)).unwrap().unwrap();
+        assert_eq!(first.request.body, b"abc", "{chunk}");
+        assert_eq!(
+            first.trailers.get("x-check"),
+            Some(b"yes".as_slice()),
+            "{chunk}"
+        );
+        assert_eq!(second.request.target.as_str(), "/next", "{chunk}");
+        assert_eq!(second.request.body, b"xyz", "{chunk}");
+        assert!(immediate(reader.read(0)).unwrap().is_none(), "{chunk}");
+    }
+}

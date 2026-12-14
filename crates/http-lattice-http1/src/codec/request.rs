@@ -1,7 +1,7 @@
 use std::{io, time::Instant};
 
 use async_lattice::{
-    io::{AsyncRead, AsyncWrite, write_all},
+    io::{AsyncRead, AsyncWrite},
     runtime::timer::{Clock, TimeoutResult, timeout_at},
 };
 use http_lattice_model::{
@@ -11,7 +11,7 @@ use http_lattice_model::{
 
 use super::{
     Input, MAX_FIELDS, MAX_HEAD, append, chunked, close_requested, fields, invalid,
-    transfer_is_chunked,
+    transfer_is_chunked, write_message,
 };
 
 /// A fully framed incoming HTTP/1.1 request.
@@ -159,9 +159,7 @@ pub async fn write_response_until(
 ) -> io::Result<()> {
     match timeout_at(clock, deadline, async {
         let head = response_wire(request, response, close)?;
-        write_all(writer, &head).await?;
-        write_all(writer, &response.body).await?;
-        writer.flush().await
+        write_message(writer, &head, &response.body).await
     })
     .await
     {
