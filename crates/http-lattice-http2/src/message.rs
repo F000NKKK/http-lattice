@@ -109,10 +109,7 @@ pub(super) fn decode_fields(
             continue;
         }
         regular = true;
-        if forbidden(&field.name)
-            || field.name == b"te"
-            || field.value != trim_ows(&field.value)
-        {
+        if forbidden(&field.name) || field.name == b"te" || field.value != trim_ows(&field.value) {
             return Err(SessionError::Message);
         }
         let name = String::from_utf8(field.name).map_err(|_| SessionError::Message)?;

@@ -11,11 +11,13 @@ mod sequence;
 mod settings;
 mod stream;
 
-pub use connection::{ClientConnection, Config, Control, Effects, Event, OpenedRequest, SessionError};
-pub use message::Scheme;
+pub use connection::{
+    ClientConnection, Config, Control, Effects, Event, OpenedRequest, SessionError,
+};
 pub use flow::{DEFAULT_WINDOW, MAX_WINDOW, SendWindows};
 pub use frame::{Error, Frame, Header, Kind, Setting, Settings, StreamId};
 pub use http_lattice_hpack as hpack;
+pub use message::Scheme;
 pub use receive::{ReceiveWindows, WindowUpdate};
 pub use sequence::HeaderSequence;
 pub use settings::{PeerSettings, SettingsAction, SettingsExchange};

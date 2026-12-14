@@ -48,7 +48,11 @@ impl Pending {
             }
             return Ok(());
         }
-        self.expected = if rule == BodyRule::Allowed { length } else { Some(0) };
+        self.expected = if rule == BodyRule::Allowed {
+            length
+        } else {
+            Some(0)
+        };
         if self.expected.is_some_and(|count| count > self.max) {
             return Err(SessionError::Limit);
         }
@@ -71,7 +75,10 @@ impl Pending {
         if data.len() > self.max - response.body.len() {
             return Err(SessionError::Limit);
         }
-        if self.expected.is_some_and(|count| data.len() > count - response.body.len()) {
+        if self
+            .expected
+            .is_some_and(|count| data.len() > count - response.body.len())
+        {
             return Err(SessionError::Message);
         }
         response.body.extend_from_slice(data);
@@ -80,7 +87,10 @@ impl Pending {
 
     pub(super) fn finish(self) -> Result<Response, SessionError> {
         let response = self.response.ok_or(SessionError::Message)?;
-        if self.expected.is_some_and(|count| response.body.len() != count) {
+        if self
+            .expected
+            .is_some_and(|count| response.body.len() != count)
+        {
             return Err(SessionError::Message);
         }
         Ok(response)

@@ -191,11 +191,14 @@ impl ClientConnection {
         // The request encoder always emits pseudo-fields, so block is nonempty.
         for (index, fragment) in block.chunks(max_frame).enumerate() {
             let last = (index + 1) * max_frame >= block.len();
-            let kind = if index == 0 { Kind::HEADERS } else { Kind::CONTINUATION };
+            let kind = if index == 0 {
+                Kind::HEADERS
+            } else {
+                Kind::CONTINUATION
+            };
             let flags = u8::from(last) * 4 | u8::from(index == 0 && end);
-            frames.extend_from_slice(
-                &Header::new(fragment.len() as u32, kind, flags, id)?.encode(),
-            );
+            frames
+                .extend_from_slice(&Header::new(fragment.len() as u32, kind, flags, id)?.encode());
             frames.extend_from_slice(fragment);
         }
         self.pending
@@ -216,7 +219,9 @@ impl ClientConnection {
             return Err(SessionError::Closed);
         }
         let remaining = *self.sending.get(&id).ok_or(StreamError::State)?;
-        let credit = self.send.available(id, self.settings.peer().max_frame_size)?;
+        let credit = self
+            .send
+            .available(id, self.settings.peer().max_frame_size)?;
         Ok(credit.min(u32::try_from(remaining).unwrap_or(u32::MAX)))
     }
 
@@ -269,7 +274,9 @@ impl ClientConnection {
         match header.kind() {
             Kind::SETTINGS => {}
             Kind::PING if !header.has(1) => {
-                effects.controls.push(Control::PingAck(frame.payload().try_into().unwrap()));
+                effects
+                    .controls
+                    .push(Control::PingAck(frame.payload().try_into().unwrap()));
             }
             Kind::WINDOW_UPDATE => {
                 if id.is_connection() || self.streams.state(id)? != StreamState::Closed {
@@ -377,7 +384,10 @@ impl ClientConnection {
         if self.streams.received(id, true)? == StreamState::Closed {
             self.retire(id, effects)?;
         }
-        effects.events.push(Event::Response { stream: id, response });
+        effects.events.push(Event::Response {
+            stream: id,
+            response,
+        });
         Ok(())
     }
 
@@ -399,7 +409,10 @@ impl ClientConnection {
         let mut effects = Effects::default();
         if state != StreamState::Closed {
             self.retire(id, &mut effects)?;
-            effects.controls.push(Control::Reset { stream: id, code: 8 });
+            effects.controls.push(Control::Reset {
+                stream: id,
+                code: 8,
+            });
         }
         Ok(effects)
     }

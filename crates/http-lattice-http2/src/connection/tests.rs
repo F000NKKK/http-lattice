@@ -8,7 +8,10 @@ fn request(body: Vec<u8>) -> Request {
         RequestTarget::new("/dns-query").unwrap(),
         body,
     );
-    request.headers.insert("host", b"localhost".as_slice()).unwrap();
+    request
+        .headers
+        .insert("host", b"localhost".as_slice())
+        .unwrap();
     request
 }
 
@@ -19,9 +22,13 @@ fn observe(
     stream: StreamId,
     payload: &[u8],
 ) -> Result<Effects, SessionError> {
-    let mut bytes = Header::new(payload.len() as u32, kind, flags, stream)?.encode().to_vec();
+    let mut bytes = Header::new(payload.len() as u32, kind, flags, stream)?
+        .encode()
+        .to_vec();
     bytes.extend_from_slice(payload);
-    let frame = Frame::parse(&bytes, crate::DEFAULT_MAX_FRAME_SIZE)?.unwrap().0;
+    let frame = Frame::parse(&bytes, crate::DEFAULT_MAX_FRAME_SIZE)?
+        .unwrap()
+        .0;
     session.observe(frame)
 }
 
@@ -48,9 +55,13 @@ fn independent_responses_in_reverse_order() {
     observe(&mut session, Kind::HEADERS, 0, b.stream, b"\x88").unwrap();
     observe(&mut session, Kind::CONTINUATION, 4, b.stream, &[]).unwrap();
     let effects = observe(&mut session, Kind::DATA, 1, b.stream, b"two").unwrap();
-    assert!(matches!(&effects.events[..], [Event::Response { stream, response }] if *stream == b.stream && response.body == b"two"));
+    assert!(
+        matches!(&effects.events[..], [Event::Response { stream, response }] if *stream == b.stream && response.body == b"two")
+    );
     let effects = observe(&mut session, Kind::DATA, 1, a.stream, b"one").unwrap();
-    assert!(matches!(&effects.events[..], [Event::Response { stream, response }] if *stream == a.stream && response.body == b"one"));
+    assert!(
+        matches!(&effects.events[..], [Event::Response { stream, response }] if *stream == a.stream && response.body == b"one")
+    );
     assert!(session.streams.is_empty());
     assert_eq!(session.receive.connection(), DEFAULT_WINDOW);
 }
@@ -66,7 +77,10 @@ fn rejects_content_length_mismatch_and_poisoned_session() {
         Err(SessionError::Message)
     ));
     assert!(session.failed());
-    assert!(matches!(session.open(request(Vec::new()), 10), Err(SessionError::Closed)));
+    assert!(matches!(
+        session.open(request(Vec::new()), 10),
+        Err(SessionError::Closed)
+    ));
 }
 
 #[test]
@@ -75,7 +89,11 @@ fn cancel_does_not_break_other_streams() {
     let a = session.open(request(Vec::new()), 3).unwrap().stream;
     let b = session.open(request(Vec::new()), 3).unwrap().stream;
     let effects = session.cancel(a).unwrap();
-    assert!(effects.controls.contains(&Control::Reset { stream: a, code: 8 }));
+    assert!(
+        effects
+            .controls
+            .contains(&Control::Reset { stream: a, code: 8 })
+    );
     let effects = observe(&mut session, Kind::DATA, 0, a, b"old").unwrap();
     assert_eq!(effects.controls.len(), 1);
     let effects = observe(&mut session, Kind::HEADERS, 5, b, b"\x88").unwrap();

@@ -50,7 +50,9 @@ impl Control {
             }
         };
         output.extend_from_slice(
-            &Header::new(length as u32, kind, flags, stream).unwrap().encode(),
+            &Header::new(length as u32, kind, flags, stream)
+                .unwrap()
+                .encode(),
         );
         output.extend_from_slice(&bytes[..length]);
     }
