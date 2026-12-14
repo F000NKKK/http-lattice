@@ -9,7 +9,7 @@ use http_lattice_model::{Request, Response};
 use super::ServerConnection;
 use crate::{
     Config, DEFAULT_MAX_FRAME_SIZE, Scheme,
-    wire::{Input, check_deadline, invalid_session, write_controls},
+    wire::{Input, check_deadline, invalid_session, write_controls, write_data},
 };
 
 /// Resource and protocol settings for an accepted HTTP/2 stream.
@@ -90,9 +90,7 @@ pub async fn serve_one_until<F: Future<Output = io::Result<Response>>>(
             } else {
                 let head = session.data_header(id, count).map_err(invalid_session)?;
                 let end = offset + count as usize;
-                write_all(&mut writer, &head.encode()).await?;
-                write_all(&mut writer, &response.body[offset..end]).await?;
-                writer.flush().await?;
+                write_data(&mut writer, head, &response.body[offset..end]).await?;
                 offset = end;
             }
         }

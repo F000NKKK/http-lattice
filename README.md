@@ -27,3 +27,7 @@ deadline; a TLS listener and multiplexed server requests are not provided.
 No application framework services belong in this networking SDK.
 
 [Architecture](ARCHITECTURE.md) · [Русский](README.ru.md)
+
+The HTTP/2 drivers send each DATA frame as a borrowed body slice and a
+separate wire header, using the shared vectored-write helper. A transport
+without scatter/gather support can still send those ranges in order.

@@ -1,13 +1,16 @@
 //! Shared incremental frame I/O for both HTTP/2 endpoint roles.
 
-use std::{io, time::Instant};
+use std::{
+    io::{self, IoSlice},
+    time::Instant,
+};
 
 use async_lattice::{
-    io::{AsyncRead, AsyncWrite, write_all},
+    io::{AsyncRead, AsyncWrite, write_all, write_all_vectored},
     runtime::timer::Clock,
 };
 
-use crate::{Control, DEFAULT_MAX_FRAME_SIZE, Frame, SessionError};
+use crate::{Control, DEFAULT_MAX_FRAME_SIZE, Frame, Header, SessionError};
 
 const READ_CHUNK: usize = 8192;
 
@@ -94,6 +97,17 @@ impl<R: AsyncRead> Input<R> {
             self.fill(clock, deadline).await?;
         }
     }
+}
+
+// Only the fixed wire header is encoded here; DATA stays in its owner.
+pub(super) async fn write_data(
+    writer: &mut impl AsyncWrite,
+    header: Header,
+    body: &[u8],
+) -> io::Result<()> {
+    let encoded = header.encode();
+    write_all_vectored(writer, &mut [IoSlice::new(&encoded), IoSlice::new(body)]).await?;
+    writer.flush().await
 }
 
 pub(super) async fn write_controls(

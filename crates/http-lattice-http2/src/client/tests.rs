@@ -42,13 +42,32 @@ impl AsyncRead for Reader {
     }
 }
 
-struct Writer(Arc<Mutex<Vec<u8>>>);
+type GatherCalls = Arc<Mutex<Vec<(usize, usize)>>>;
+
+struct Writer(Arc<Mutex<Vec<u8>>>, GatherCalls);
 
 impl AsyncWrite for Writer {
     async fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         let count = bytes.len().min(5);
         self.0.lock().unwrap().extend_from_slice(&bytes[..count]);
         Ok(count)
+    }
+
+    async fn write_vectored<'a>(&'a mut self, ranges: &'a [io::IoSlice<'a>]) -> io::Result<usize> {
+        if let [head, body] = ranges {
+            assert_eq!(head.len(), 9);
+            assert!(!body.is_empty());
+            self.1
+                .lock()
+                .unwrap()
+                .push((body.as_ptr() as usize, body.len()));
+            let mut sent = self.0.lock().unwrap();
+            sent.extend_from_slice(head);
+            sent.push(body[0]);
+            Ok(head.len() + 1)
+        } else {
+            self.write(&ranges[0]).await
+        }
     }
 
     async fn flush(&mut self) -> io::Result<()> {
@@ -60,6 +79,7 @@ struct Provider {
     response: Vec<u8>,
     sent: Arc<Mutex<Vec<u8>>>,
     opens: AtomicUsize,
+    gathers: GatherCalls,
 }
 
 impl StreamProvider for Provider {
@@ -74,7 +94,7 @@ impl StreamProvider for Provider {
                 bytes: self.response.clone(),
                 offset: 0,
             },
-            Writer(self.sent.clone()),
+            Writer(self.sent.clone(), self.gathers.clone()),
         ))
     }
 }
@@ -103,6 +123,7 @@ fn client(response: Vec<u8>) -> Http2Client<Provider, TestClock> {
             response,
             sent: Arc::new(Mutex::new(Vec::new())),
             opens: AtomicUsize::new(0),
+            gathers: Arc::new(Mutex::new(Vec::new())),
         },
         TestClock(Instant::now()),
         "localhost",
@@ -140,8 +161,14 @@ fn fragmented_exchange_obeys_window_and_emits_control_frames() {
     wire(&mut response, Kind::DATA, 1, 1, b"ok");
     let client = client(response);
     let deadline = client.clock().now() + Duration::from_secs(1);
-    let result = immediate(client.execute(request(b"abc"), deadline, 2)).unwrap();
+    let request = request(b"abc");
+    let payload = request.body.as_ptr() as usize;
+    let result = immediate(client.execute(request, deadline, 2)).unwrap();
     assert_eq!(result.body, b"ok");
+    assert_eq!(
+        &*client.provider.gathers.lock().unwrap(),
+        &[(payload, 2), (payload + 2, 1)]
+    );
 
     let sent = client.provider.sent.lock().unwrap();
     let mut bytes = sent.strip_prefix(CLIENT_PREFACE).unwrap();
