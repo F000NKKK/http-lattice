@@ -1,5 +1,7 @@
 # HTTP Lattice architecture
 
+[Русский](ARCHITECTURE.ru.md) · [Overview](README.md) · [Shared rules](RULES.md)
+
 Lattice is networking only. HTTP belongs to the network SDK, not to an
 application framework. The model crate owns validated HTTP values; platform
 defines typed providers and execution contracts; HTTP/1 implements its own
@@ -18,7 +20,7 @@ The lower layers supply typed I/O and optional explicitly driven TLS
 sessions. The engine does not create background tasks or duplicate the
 runtime. A connection is dropped on cancellation or protocol failure.
 Keep protocol parsing separate from endpoint policy. General URI/URL
-types, HTTP/2, HTTP/3, HPACK/QPACK and streaming bodies are future work.
+types, HTTP/3, QPACK and streaming bodies are future work.
 
 ## Sequential connection reuse
 
@@ -51,17 +53,15 @@ HPACK crate owns bounded integer/string coding, the static table, dynamic
 entry eviction and never-indexed fields (RFC 7541). Decoding failures poison
 the compression context. Huffman strings use a fixed compile-time decode tree with bounded output,
 strict EOS and padding checks. Encoding selects Huffman only when shorter.
-No external HTTP or compression implementation is used. Connection preface
-exchange, SETTINGS state, flow control, stream state, HTTP semantics
-and a transport-driven client are subsequent stages; the feature is not
-advertised as a usable HTTP/2 implementation yet.
+No external HTTP or compression implementation is used. The existing
+connection drivers combine these primitives for one request per connection.
 
 The client-side SETTINGS state validates the initial server frame, tracks
 outstanding acknowledgements and applies outbound peer limits. SendWindows
 tracks connection and registered stream credit, preserves negative stream
 windows after reductions, and rejects overflow before changing a window.
-Receive-side credit, stream lifecycle and actual frame scheduling remain
-separate unfinished layers.
+Receive-side credit, stream lifecycle and frame scheduling remain
+separate responsibilities.
 
 ReceiveWindows tracks held inbound DATA credit, releases it only after
 consumption or discard, and restores connection credit when a stream is
