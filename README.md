@@ -20,6 +20,9 @@ policy; this is not a standalone server.
 The optional HTTP/2 feature includes a one-request-per-connection client,
 binary framing and bounded HPACK with Huffman support. It accepts a caller
 transport and clock; persistent multiplexed sessions are not available yet.
+The server-side HTTP/2 message codec validates complete request header blocks
+and produces response header blocks with bounded HPACK. A server connection
+driver and listener are not yet provided.
 No application framework services belong in this networking SDK.
 
 [Architecture](ARCHITECTURE.md) · [Русский](README.ru.md)

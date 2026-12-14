@@ -10,6 +10,7 @@ mod frame;
 mod message;
 mod receive;
 mod sequence;
+pub mod server;
 mod settings;
 mod stream;
 

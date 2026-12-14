@@ -20,7 +20,7 @@ pub enum Scheme {
 }
 
 impl Scheme {
-    fn bytes(self) -> &'static [u8] {
+    pub(super) fn bytes(self) -> &'static [u8] {
         match self {
             Self::Http => b"http",
             Self::Https => b"https",
@@ -28,14 +28,14 @@ impl Scheme {
     }
 }
 
-fn forbidden(name: &[u8]) -> bool {
+pub(super) fn forbidden(name: &[u8]) -> bool {
     matches!(
         name,
         b"connection" | b"proxy-connection" | b"keep-alive" | b"transfer-encoding" | b"upgrade"
     )
 }
 
-fn borrowed<'a>(name: &'a [u8], value: &'a [u8]) -> FieldRef<'a> {
+pub(super) fn borrowed<'a>(name: &'a [u8], value: &'a [u8]) -> FieldRef<'a> {
     FieldRef {
         name,
         value,
@@ -82,7 +82,14 @@ pub(super) fn encode_request(
                 .map(|field| borrowed(field.name().as_bytes(), field.value())),
         )
     };
-    let mut remaining = max_list;
+    encode_bounded(fields, max_block, max_list)
+}
+
+pub(super) fn encode_bounded<'a, I: Iterator<Item = FieldRef<'a>>>(
+    fields: impl Fn() -> I,
+    max_block: usize,
+    mut remaining: usize,
+) -> Result<Vec<u8>, SessionError> {
     for field in fields() {
         remaining = remaining
             .checked_sub(32)

@@ -71,6 +71,12 @@ on GOAWAY without replaying requests. Server push is not supported. These
 are independent sans-I/O primitives: the driver must coordinate credit,
 header validation, stream transitions and emission of control frames.
 
+The server message codec accepts complete HPACK header blocks in wire order.
+It verifies the transport scheme, origin target, authority/Host consistency
+and body length, and encodes bounded final response headers. HTTP/2
+connection state still owns stream admission, continuation sequencing and
+flow control. The server message codec alone is not a listener.
+
 ## Shared HTTP semantics
 
 All wire engines use http-lattice-model for authority validation, field
