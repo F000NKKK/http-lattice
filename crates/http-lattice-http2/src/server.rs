@@ -2,9 +2,7 @@
 
 use http_lattice_model::{
     Header, Headers, Method, Request, RequestTarget, Response, Version,
-    semantics::{
-        BodyRule, authority, content_length, response_body_rule, trim_ows, valid_authority,
-    },
+    semantics::{authority, content_length, fixed_response_length, trim_ows, valid_authority},
 };
 
 use crate::{
@@ -179,31 +177,13 @@ impl ServerMessageCodec {
                 return Err(SessionError::Message);
             }
         }
-        let supplied_length =
-            content_length(&response.headers).map_err(|_| SessionError::Message)?;
-        let length = match response_body_rule(method.as_str(), response.status) {
-            BodyRule::Forbidden => {
-                if supplied_length.is_some() || !response.body.is_empty() {
-                    return Err(SessionError::Message);
-                }
-                None
-            }
-            BodyRule::MetadataOnly => {
-                if !response.body.is_empty() {
-                    return Err(SessionError::Message);
-                }
-                supplied_length
-            }
-            BodyRule::Allowed => {
-                let actual = response.body.len();
-                if supplied_length.is_some_and(|length| length != actual)
-                    || (code == 205 && actual != 0)
-                {
-                    return Err(SessionError::Message);
-                }
-                Some(actual)
-            }
-        };
+        let length = fixed_response_length(
+            method.as_str(),
+            response.status,
+            &response.headers,
+            response.body.len(),
+        )
+        .map_err(|_| SessionError::Message)?;
         let status = code.to_string();
         let length = length.map(|length| length.to_string());
         let fields = || {

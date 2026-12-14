@@ -104,6 +104,40 @@ pub fn response_body_rule(method: &str, status: StatusCode) -> BodyRule {
     }
 }
 
+/// Validates the body size of an outgoing fixed-boundary HTTP response,
+/// returning the canonical length field (or its absence). A HEAD or 304
+/// response may describe a hypothetical body but may not carry one.
+pub fn fixed_response_length(
+    method: &str,
+    status: StatusCode,
+    headers: &Headers,
+    actual: usize,
+) -> io::Result<Option<usize>> {
+    let supplied = content_length(headers)?;
+    match response_body_rule(method, status) {
+        BodyRule::Forbidden => {
+            if actual != 0 || supplied.is_some() {
+                return Err(invalid("response status forbids content and length"));
+            }
+            Ok(None)
+        }
+        BodyRule::MetadataOnly => {
+            if actual != 0 {
+                return Err(invalid("response permits length metadata but no content"));
+            }
+            Ok(supplied)
+        }
+        BodyRule::Allowed => {
+            if supplied.is_some_and(|length| length != actual)
+                || (status.as_u16() == 205 && actual != 0)
+            {
+                return Err(invalid("response content does not match framing"));
+            }
+            Ok(Some(actual))
+        }
+    }
+}
+
 /// Checks trailers against the SDK's conservative framing and metadata
 /// policy. Version-specific forbidden fields require additional checks.
 pub fn validate_trailers(headers: &Headers) -> io::Result<()> {
@@ -128,6 +162,39 @@ pub fn validate_trailers(headers: &Headers) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_response_length_is_shared_across_versions() {
+        let mut headers = Headers::default();
+        for (method, code, size, expected) in [
+            ("GET", 200, 3, Some(3)),
+            ("GET", 205, 0, Some(0)),
+            ("GET", 204, 0, None),
+        ] {
+            let status = StatusCode::new(code).unwrap();
+            assert_eq!(
+                fixed_response_length(method, status, &headers, size).unwrap(),
+                expected
+            );
+        }
+        let ok = StatusCode::new(200).unwrap();
+        headers.insert("content-length", b"42".as_slice()).unwrap();
+        assert_eq!(
+            fixed_response_length("HEAD", ok, &headers, 0).unwrap(),
+            Some(42)
+        );
+        assert_eq!(
+            fixed_response_length("GET", StatusCode::new(304).unwrap(), &headers, 0).unwrap(),
+            Some(42)
+        );
+        assert!(fixed_response_length("HEAD", ok, &headers, 42).is_err());
+        assert!(fixed_response_length("GET", ok, &headers, 3).is_err());
+        assert!(fixed_response_length("GET", StatusCode::new(204).unwrap(), &headers, 0).is_err());
+        assert!(
+            fixed_response_length("GET", StatusCode::new(205).unwrap(), &Headers::default(), 1)
+                .is_err()
+        );
+    }
 
     #[test]
     fn validates_authority_and_single_length() {

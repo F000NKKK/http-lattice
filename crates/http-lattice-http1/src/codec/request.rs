@@ -6,7 +6,7 @@ use async_lattice::{
 };
 use http_lattice_model::{
     Headers, Method, Request, RequestTarget, Response, Version,
-    semantics::{BodyRule, authority, content_length, response_body_rule},
+    semantics::{authority, content_length, fixed_response_length},
 };
 
 use super::{
@@ -158,11 +158,9 @@ pub async fn write_response_until(
     close: bool,
 ) -> io::Result<()> {
     match timeout_at(clock, deadline, async {
-        let (head, send_body) = response_wire(request, response, close)?;
+        let head = response_wire(request, response, close)?;
         write_all(writer, &head).await?;
-        if send_body {
-            write_all(writer, &response.body).await?;
-        }
+        write_all(writer, &response.body).await?;
         writer.flush().await
     })
     .await
@@ -176,7 +174,7 @@ fn response_wire(
     request: &IncomingRequest,
     response: &Response,
     close: bool,
-) -> io::Result<(Vec<u8>, bool)> {
+) -> io::Result<Vec<u8>> {
     let code = response.status.as_u16();
     if response.version != Version::Http11
         || code < 200
@@ -186,31 +184,12 @@ fn response_wire(
             "expected a final HTTP/1.1 response without trailers",
         ));
     }
-    let supplied_length = content_length(&response.headers)?;
-    let rule = response_body_rule(request.request.method.as_str(), response.status);
-    let length = match rule {
-        BodyRule::Forbidden => {
-            if !response.body.is_empty() || supplied_length.is_some() {
-                return Err(invalid("response status forbids content and length"));
-            }
-            None
-        }
-        BodyRule::MetadataOnly => {
-            if !response.body.is_empty() {
-                return Err(invalid("response permits length metadata but no content"));
-            }
-            supplied_length
-        }
-        BodyRule::Allowed => {
-            let actual = response.body.len();
-            if supplied_length.is_some_and(|length| length != actual)
-                || (code == 205 && actual != 0)
-            {
-                return Err(invalid("response content does not match framing"));
-            }
-            Some(actual)
-        }
-    };
+    let length = fixed_response_length(
+        request.request.method.as_str(),
+        response.status,
+        &response.headers,
+        response.body.len(),
+    )?;
     let mut head = Vec::new();
     append(&mut head, format!("HTTP/1.1 {code} \r\n").as_bytes())?;
     for (index, field) in response.headers.iter().enumerate() {
@@ -239,5 +218,5 @@ fn response_wire(
         append(&mut head, b"connection: close\r\n")?;
     }
     append(&mut head, b"\r\n")?;
-    Ok((head, rule == BodyRule::Allowed))
+    Ok(head)
 }
