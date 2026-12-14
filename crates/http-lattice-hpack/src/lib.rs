@@ -1,15 +1,15 @@
 //! Bounded HPACK primitives independent of network I/O.
 //!
-//! Initial subset: indexed and literal fields, table updates, and raw
-//! strings. Huffman-coded strings are explicitly rejected until the
-//! Huffman decoder is implemented. An error poisons the decoder context.
+//! Indexed and literal fields, table updates, raw and Huffman strings.
+//! An error poisons the decoder context.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod huffman;
 mod integer;
 mod static_table;
 
-use std::{collections::VecDeque, fmt};
+use std::{borrow::Cow, collections::VecDeque, fmt};
 
 use static_table::TABLE;
 
@@ -26,8 +26,8 @@ pub enum Error {
     InvalidTableSize,
     /// Configured block or decoded field-list bound exceeded.
     Limit,
-    /// Huffman decoding is not implemented in this initial subset.
-    UnsupportedHuffman,
+    /// Invalid Huffman code, EOS symbol or terminal padding.
+    InvalidHuffman,
     /// Previous decoding failed, so compression state is unusable.
     Poisoned,
 }
@@ -176,24 +176,27 @@ impl Decoder {
             let indexed = first & 0x80 != 0;
             let insert = first & 0xc0 == 0x40;
             let never_index = first & 0xf0 == 0x10;
+            let payload_limit = remaining.checked_sub(32).ok_or(Error::Limit)?;
             let (name, value) = if indexed {
                 let index = integer::decode(&mut input, 7)?;
-                self.lookup(index)?
+                let (name, value) = self.lookup(index)?;
+                (Cow::Borrowed(name), Cow::Borrowed(value))
             } else {
                 let prefix = if insert { 6 } else { 4 };
                 let index = integer::decode(&mut input, prefix)?;
                 let name = if index == 0 {
-                    raw_string(&mut input)?
+                    string(&mut input, payload_limit)?
                 } else {
-                    self.lookup(index)?.0
+                    Cow::Borrowed(self.lookup(index)?.0)
                 };
-                (name, raw_string(&mut input)?)
+                let value_limit = payload_limit.checked_sub(name.len()).ok_or(Error::Limit)?;
+                (name, string(&mut input, value_limit)?)
             };
-            let size = field_size(name, value)?;
+            let size = field_size(&name, &value)?;
             remaining = remaining.checked_sub(size).ok_or(Error::Limit)?;
             let field = Field {
-                name: name.to_vec(),
-                value: value.to_vec(),
+                name: name.into_owned(),
+                value: value.into_owned(),
                 never_index,
             };
             if insert {
@@ -205,17 +208,21 @@ impl Decoder {
     }
 }
 
-fn raw_string<'a>(input: &mut &'a [u8]) -> Result<&'a [u8], Error> {
-    if input.first().ok_or(Error::Truncated)? & 128 != 0 {
-        return Err(Error::UnsupportedHuffman);
-    }
+fn string<'a>(input: &mut &'a [u8], limit: usize) -> Result<Cow<'a, [u8]>, Error> {
+    let compressed = input.first().ok_or(Error::Truncated)? & 128 != 0;
     let length = integer::decode(input, 7)?;
     let (value, rest) = input.split_at_checked(length).ok_or(Error::Truncated)?;
     *input = rest;
-    Ok(value)
+    if compressed {
+        Ok(Cow::Owned(huffman::decode(value, limit)?))
+    } else if length > limit {
+        Err(Error::Limit)
+    } else {
+        Ok(Cow::Borrowed(value))
+    }
 }
 
-/// Encodes a field list without dynamic indexing or Huffman coding.
+/// Encodes a field list without dynamic indexing, using Huffman when shorter.
 /// Exact non-sensitive static entries are indexed. Sensitive fields are
 /// emitted with the never-indexed representation. The output is bounded
 /// before copying each string; partial output is discarded on error.
@@ -252,11 +259,18 @@ pub fn encode(fields: &[Field], max_block: usize) -> Result<Vec<u8>, Error> {
 }
 
 fn encode_string(out: &mut Vec<u8>, bytes: &[u8], max: usize) -> Result<(), Error> {
-    integer::encode(out, bytes.len(), 7, 0);
-    if out.len() > max || bytes.len() > max - out.len() {
+    let compressed = huffman::encoded_len(bytes)?;
+    let use_huffman = compressed < bytes.len();
+    let length = if use_huffman { compressed } else { bytes.len() };
+    integer::encode(out, length, 7, if use_huffman { 128 } else { 0 });
+    if out.len() > max || length > max - out.len() {
         return Err(Error::Limit);
     }
-    out.extend_from_slice(bytes);
+    if use_huffman {
+        huffman::append(out, bytes);
+    } else {
+        out.extend_from_slice(bytes);
+    }
     Ok(())
 }
 

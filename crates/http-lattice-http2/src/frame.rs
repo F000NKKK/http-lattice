@@ -278,7 +278,7 @@ impl<'a> Frame<'a> {
         if self.header.kind != Kind::SETTINGS {
             return Err(Error::Protocol);
         }
-        Ok(Settings(self.payload.chunks_exact(6)))
+        Ok(Settings(self.payload.as_chunks::<6>().0.iter()))
     }
 
     /// The nonzero 31-bit WINDOW_UPDATE increment.
@@ -350,7 +350,7 @@ impl Setting {
 }
 
 /// Borrowed iterator over SETTINGS parameters.
-pub struct Settings<'a>(std::slice::ChunksExact<'a, u8>);
+pub struct Settings<'a>(std::slice::Iter<'a, [u8; 6]>);
 
 impl Iterator for Settings<'_> {
     type Item = Setting;

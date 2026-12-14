@@ -12,7 +12,7 @@ Optional exclusive connection pooling uses a fixed authority, bounded
 admission and idle/lifetime expiry. Chunk extensions, upgrades, general URI/URL handling, streaming
 public bodies, HTTP/3 and inbound HTTP are not implemented yet.
 The optional HTTP/2 feature currently exposes binary frame primitives and
-an initial bounded HPACK codec (no Huffman yet), not a working HTTP/2 client.
+a bounded HPACK codec with Huffman support, not a working HTTP/2 client.
 No application framework services belong in this networking SDK.
 
 [Architecture](ARCHITECTURE.md) · [Русский](README.ru.md)
