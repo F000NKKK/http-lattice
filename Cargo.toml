@@ -15,3 +15,5 @@ tls-lattice = { git = "https://github.com/F000NKKK/tls-lattice", rev = "1354b31f
 http-lattice-model = { path = "crates/http-lattice-model", version = "0.1.0" }
 http-lattice-platform = { path = "crates/http-lattice-platform", version = "0.1.0" }
 http-lattice-http1 = { path = "crates/http-lattice-http1", version = "0.1.0", default-features = false }
+http-lattice-http2 = { path = "crates/http-lattice-http2", version = "0.1.0" }
+http-lattice-hpack = { path = "crates/http-lattice-hpack", version = "0.1.0" }

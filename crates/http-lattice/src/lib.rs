@@ -6,3 +6,9 @@ pub use http_lattice_platform as platform;
 
 #[cfg(feature = "http1")]
 pub use http_lattice_http1 as http1;
+
+#[cfg(feature = "http2")]
+pub use http_lattice_http2 as http2;
+
+#[cfg(feature = "hpack")]
+pub use http_lattice_hpack as hpack;

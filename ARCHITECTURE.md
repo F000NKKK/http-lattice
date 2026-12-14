@@ -30,3 +30,15 @@ maintenance task runs. Only explicitly framed HTTP/1.1 responses without
 Connection: close or buffered suffixes are retained. Cancellation and errors
 drop the leased connection. Stale idle connections can fail the next exchange;
 no automatic retry is performed, particularly for POST.
+
+## HTTP/2 foundation
+
+The HTTP/2 crate owns borrowed binary frame views, frame header encoding,
+base payload validation and CONTINUATION sequencing (RFC 9113). The separate
+HPACK crate owns bounded integer/string coding, the static table, dynamic
+entry eviction and never-indexed fields (RFC 7541). Decoding failures poison
+the compression context. Huffman strings are currently rejected explicitly.
+No external HTTP or compression implementation is used. Connection preface
+exchange, SETTINGS state, flow control, stream state, Huffman, HTTP semantics
+and a transport-driven client are subsequent stages; the feature is not
+advertised as a usable HTTP/2 implementation yet.

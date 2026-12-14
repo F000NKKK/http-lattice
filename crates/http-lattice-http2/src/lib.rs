@@ -1,0 +1,20 @@
+//! HTTP/2 wire primitives. Connection and stream state are separate layers.
+#![forbid(unsafe_code)]
+#![warn(missing_docs)]
+
+mod frame;
+mod sequence;
+
+pub use frame::{Error, Frame, Header, Kind, Setting, Settings, StreamId};
+pub use http_lattice_hpack as hpack;
+pub use sequence::HeaderSequence;
+
+/// Initial HTTP/2 client connection preface.
+pub const CLIENT_PREFACE: &[u8; 24] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
+/// Initial maximum frame payload, before SETTINGS negotiation.
+pub const DEFAULT_MAX_FRAME_SIZE: u32 = 16_384;
+/// Largest representable frame payload.
+pub const MAX_FRAME_SIZE: u32 = 16_777_215;
+
+#[cfg(test)]
+mod tests;

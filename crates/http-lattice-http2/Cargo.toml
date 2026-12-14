@@ -1,0 +1,11 @@
+[package]
+name = "http-lattice-http2"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Sans-I/O HTTP/2 binary framing and protocol state."
+
+[dependencies]
+http-lattice-hpack.workspace = true

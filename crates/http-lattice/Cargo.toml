@@ -10,9 +10,13 @@ description = "Unified HTTP Lattice facade."
 [features]
 default = []
 http1 = ["dep:http-lattice-http1"]
+http2 = ["dep:http-lattice-http2", "hpack"]
+hpack = ["dep:http-lattice-hpack"]
 tls = ["http1", "http-lattice-http1/tls"]
 
 [dependencies]
 http-lattice-model.workspace = true
 http-lattice-platform.workspace = true
 http-lattice-http1 = { workspace = true, optional = true }
+http-lattice-http2 = { workspace = true, optional = true }
+http-lattice-hpack = { workspace = true, optional = true }
