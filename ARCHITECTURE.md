@@ -50,3 +50,11 @@ tracks connection and registered stream credit, preserves negative stream
 windows after reductions, and rejects overflow before changing a window.
 Receive-side credit, stream lifecycle and actual frame scheduling remain
 separate unfinished layers.
+
+ReceiveWindows tracks held inbound DATA credit, releases it only after
+consumption or discard, and restores connection credit when a stream is
+retired. The client stream registry allocates monotonically increasing odd
+IDs, bounds live entries, tracks half-closure and reset, and stops admission
+on GOAWAY without replaying requests. Server push is not supported. These
+are independent sans-I/O primitives: the driver must coordinate credit,
+header validation, stream transitions and emission of control frames.
