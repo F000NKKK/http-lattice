@@ -90,4 +90,16 @@ transport features. HTTP/1.1 reuses the same implementations. The TLS
 provider checks the selected ALPN before exposing the duplex stream:
 HTTP/1.1 permits absent ALPN, whereas HTTP/2 requires exactly h2.
 The caller still owns handshake configuration, trust and endpoint policy.
-This does not yet implement the HTTP/2 asynchronous exchange driver.
+## Initial asynchronous HTTP/2 client
+
+The optional HTTP/2 client uses the existing StreamProvider and Clock.
+One connection is opened per execute call, with an absolute deadline
+covering connection establishment, preface, request and response. The
+optional TLS driver is polled concurrently with the exchange, without
+detached tasks. A bounded input buffer feeds the sans-I/O connection
+engine and sends its control frames before processing more input.
+Request DATA respects peer and connection credit. The initial sequential
+write/read scheduler reads when credit is exhausted; it is not a full
+duplex multiplexing scheduler and may time out against a peer that stops
+reading while writing. No automatic replay, pooling or h2c upgrade is
+provided. HTTPS requires a provider that verifies the peer and negotiates h2.

@@ -11,8 +11,9 @@ responses; bounded headers and bodies; strict framing and one deadline.
 Optional exclusive connection pooling uses a fixed authority, bounded
 admission and idle/lifetime expiry. Chunk extensions, upgrades, general URI/URL handling, streaming
 public bodies, HTTP/3 and inbound HTTP are not implemented yet.
-The optional HTTP/2 feature currently exposes binary frame primitives and
-a bounded HPACK codec with Huffman support, not a working HTTP/2 client.
+The optional HTTP/2 feature includes a one-request-per-connection client,
+binary framing and bounded HPACK with Huffman support. It accepts a caller
+transport and clock; persistent multiplexed sessions are not available yet.
 No application framework services belong in this networking SDK.
 
 [Architecture](ARCHITECTURE.md) · [Русский](README.ru.md)

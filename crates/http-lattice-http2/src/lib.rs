@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+#[cfg(feature = "client")]
+mod client;
 mod connection;
 mod flow;
 mod frame;
@@ -10,6 +12,11 @@ mod receive;
 mod sequence;
 mod settings;
 mod stream;
+
+#[cfg(feature = "client")]
+pub use client::Http2Client;
+#[cfg(feature = "client")]
+pub use http_lattice_platform::TcpProvider;
 
 pub use connection::{
     ClientConnection, Config, Control, Effects, Event, OpenedRequest, SessionError,

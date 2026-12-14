@@ -7,6 +7,15 @@ license.workspace = true
 repository.workspace = true
 description = "Sans-I/O HTTP/2 binary framing and protocol state."
 
+[features]
+default = []
+client = ["dep:async-lattice", "dep:http-lattice-platform"]
+linux = ["async-lattice?/linux", "http-lattice-platform?/linux"]
+windows = ["async-lattice?/windows", "http-lattice-platform?/windows"]
+macos = ["async-lattice?/macos", "http-lattice-platform?/macos"]
+
 [dependencies]
+async-lattice = { workspace = true, optional = true }
+http-lattice-platform = { workspace = true, optional = true, features = ["tcp"] }
 http-lattice-hpack.workspace = true
 http-lattice-model.workspace = true

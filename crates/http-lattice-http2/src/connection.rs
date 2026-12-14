@@ -56,7 +56,7 @@ impl fmt::Display for SessionError {
 impl std::error::Error for SessionError {}
 
 /// Local resource limits. The caller also bounds outstanding output bytes.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Config {
     /// Maximum simultaneously active client streams.
     pub max_streams: usize,

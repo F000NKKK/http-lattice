@@ -8,12 +8,12 @@ repository.workspace = true
 description = "Unified HTTP Lattice facade."
 
 [features]
-linux = ["http-lattice-platform/linux", "http-lattice-http1?/linux"]
-windows = ["http-lattice-platform/windows", "http-lattice-http1?/windows"]
-macos = ["http-lattice-platform/macos", "http-lattice-http1?/macos"]
+linux = ["http-lattice-platform/linux", "http-lattice-http1?/linux", "http-lattice-http2?/linux"]
+windows = ["http-lattice-platform/windows", "http-lattice-http1?/windows", "http-lattice-http2?/windows"]
+macos = ["http-lattice-platform/macos", "http-lattice-http1?/macos", "http-lattice-http2?/macos"]
 default = []
 http1 = ["dep:http-lattice-http1"]
-http2 = ["dep:http-lattice-http2", "hpack"]
+http2 = ["dep:http-lattice-http2", "http-lattice-http2/client", "hpack"]
 hpack = ["dep:http-lattice-hpack"]
 tls = ["http1", "http-lattice-http1/tls"]
 
