@@ -177,8 +177,7 @@ fn deadline_and_authority_rejection_do_not_open_transport() {
         .headers
         .insert("host", b"other".as_slice())
         .unwrap();
-    let error =
-        immediate(client.execute(duplicate, now + Duration::from_secs(1), 0)).unwrap_err();
+    let error = immediate(client.execute(duplicate, now + Duration::from_secs(1), 0)).unwrap_err();
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     let mut wrong = Request::new(
         Method::new("GET").unwrap(),
