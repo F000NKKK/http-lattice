@@ -19,3 +19,14 @@ sessions. The engine does not create background tasks or duplicate the
 runtime. A connection is dropped on cancellation or protocol failure.
 Keep protocol parsing separate from endpoint policy. General URI/URL
 types, HTTP/2, HTTP/3, HPACK/QPACK and streaming bodies are future work.
+
+## Sequential connection reuse
+
+Opt-in HTTP/1.1 reuse binds a pool to one explicit authority. A fair Async
+Lattice semaphore bounds active leases, and idle entries expire by the
+injected clock. Each connection owns its input buffer and optional pinned
+protocol driver; the latter is polled only during exchanges. No detached
+maintenance task runs. Only explicitly framed HTTP/1.1 responses without
+Connection: close or buffered suffixes are retained. Cancellation and errors
+drop the leased connection. Stale idle connections can fail the next exchange;
+no automatic retry is performed, particularly for POST.

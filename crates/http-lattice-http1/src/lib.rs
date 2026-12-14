@@ -102,7 +102,8 @@ impl<P: StreamProvider, C: Clock> Http1Client<P, C> {
             Ok(response)
         } else {
             let head = codec::encode_request(&request, false)?;
-            let mut connection = Connection::<P>::new(self.provider.open().await?, self.clock.now());
+            let mut connection =
+                Connection::<P>::new(self.provider.open().await?, self.clock.now());
             let (response, _) = connection.exchange(&head, &request, limit).await?;
             Ok(response)
         }
@@ -128,3 +129,6 @@ impl<P: StreamProvider, C: Clock> HttpClient for Http1Client<P, C> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

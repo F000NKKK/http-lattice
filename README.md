@@ -8,7 +8,8 @@ required for this path. HTTP model and codec have no third-party parser.
 
 Scope: one-shot origin-form requests; fixed, chunked and close-delimited
 responses; bounded headers and bodies; strict framing and one deadline.
-Chunk extensions, upgrades, pooling, general URI/URL handling, streaming
+Optional exclusive connection pooling uses a fixed authority, bounded
+admission and idle/lifetime expiry. Chunk extensions, upgrades, general URI/URL handling, streaming
 public bodies, HTTP/2, HTTP/3 and inbound HTTP are not implemented yet.
 No application framework services belong in this networking SDK.
 
