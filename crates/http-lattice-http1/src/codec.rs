@@ -17,8 +17,8 @@ fn invalid(reason: &'static str) -> io::Error {
 }
 
 fn trim_ows(value: &[u8]) -> &[u8] {
-    let start = value.iter().position(|b| !matches!(b, b' ' | b'\t'));
-    let end = value.iter().rposition(|b| !matches!(b, b' ' | b'\t'));
+    let start = value.iter().position(|&b| !matches!(b, b' ' | b'\t'));
+    let end = value.iter().rposition(|&b| !matches!(b, b' ' | b'\t'));
     match (start, end) {
         (Some(start), Some(end)) => &value[start..=end],
         _ => &[],
@@ -296,3 +296,6 @@ pub(super) async fn exchange(
     }
     Err(invalid("too many informational responses"))
 }
+
+#[cfg(test)]
+mod tests;
