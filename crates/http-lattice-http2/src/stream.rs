@@ -73,13 +73,15 @@ impl ClientStreams {
         if value == 0 || value.is_multiple_of(2) {
             return Err(StreamError::State);
         }
-        Ok(self.active.get(&id).copied().unwrap_or(
-            if value <= self.last {
+        Ok(self
+            .active
+            .get(&id)
+            .copied()
+            .unwrap_or(if value <= self.last {
                 StreamState::Closed
             } else {
                 StreamState::Idle
-            },
-        ))
+            }))
     }
 
     /// Allocates the next client stream when sending its opening HEADERS.
@@ -117,11 +119,7 @@ impl ClientStreams {
 
     /// Checks that peer DATA/HEADERS may be received and applies END_STREAM.
     /// Call only after header-block completion and semantic validation.
-    pub fn received(
-        &mut self,
-        id: StreamId,
-        end_stream: bool,
-    ) -> Result<StreamState, StreamError> {
+    pub fn received(&mut self, id: StreamId, end_stream: bool) -> Result<StreamState, StreamError> {
         self.advance(id, end_stream, false)
     }
 
@@ -167,7 +165,10 @@ impl ClientStreams {
         if last.get() != 0 && last.get().is_multiple_of(2) {
             return Err(StreamError::State);
         }
-        if self.goaway.is_some_and(|previous| last.get() > previous.get()) {
+        if self
+            .goaway
+            .is_some_and(|previous| last.get() > previous.get())
+        {
             return Err(StreamError::GoawayIncreased);
         }
         self.goaway = Some(last);
@@ -203,7 +204,10 @@ mod tests {
         let next = streams.open(true, None).unwrap();
         assert_eq!(next.get(), 3);
         streams.reset(next).unwrap();
-        assert_eq!(streams.reset(StreamId::new(5).unwrap()), Err(StreamError::State));
+        assert_eq!(
+            streams.reset(StreamId::new(5).unwrap()),
+            Err(StreamError::State)
+        );
         assert_eq!(streams.open(false, Some(0)), Err(StreamError::Capacity));
     }
 
