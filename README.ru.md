@@ -1,5 +1,27 @@
 <div align="center">
 
+<a id="top"></a>
+
+# 📡 HTTP Lattice
+
+### HTTP/1.1 и HTTP/2 с ограниченной памятью и явным I/O
+
+[![CI](https://github.com/F000NKKK/http-lattice/actions/workflows/ci.yml/badge.svg)](https://github.com/F000NKKK/http-lattice/actions/workflows/ci.yml)
+[![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-2024-orange.svg)](Cargo.toml)
+
+🇺🇸 [English](README.md) | 🇷🇺 **Русский**
+
+[Архитектура](ARCHITECTURE.md) • [Исходники](crates/) • [Разработка](#-разработка)
+
+</div>
+
+---
+
+## 📖 Обзор
+
+<div align="center">
+
 # HTTP Lattice
 
 ### Движки HTTP/1.1 и HTTP/2 с явными ограничениями и внешним транспортом
@@ -65,3 +87,12 @@ Linux, Windows и macOS выбирают соответствующих пост
 публичного потокового API тела, апгрейдов, общего разбора URL и расширений
 чанков HTTP/1.1. Пул HTTP/1.1 выдаёт соединение одному запросу за раз.
 Серверный драйвер HTTP/2 не управляет TLS-слушателем.
+
+## 🛠️ Разработка
+
+```sh
+cargo check --workspace
+cargo test --workspace
+```
+
+Матрица поддерживаемых фич описана в архитектуре и CI репозитория.
