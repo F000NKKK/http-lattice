@@ -14,6 +14,7 @@ macos = ["http-lattice-platform/macos", "http-lattice-http1?/macos", "http-latti
 default = []
 http1 = ["dep:http-lattice-http1"]
 http2 = ["dep:http-lattice-http2", "http-lattice-http2/client", "hpack"]
+http2-server = ["http2", "http-lattice-http2/server"]
 hpack = ["dep:http-lattice-hpack"]
 tls = ["http1", "http-lattice-http1/tls"]
 

@@ -186,21 +186,7 @@ impl ClientConnection {
         let id = self.streams.open(end, peer.max_concurrent_streams)?;
         self.send.open(id)?;
         self.receive.open(id)?;
-        let max_frame = peer.max_frame_size as usize;
-        let mut frames = Vec::new();
-        // The request encoder always emits pseudo-fields, so block is nonempty.
-        for (index, fragment) in block.chunks(max_frame).enumerate() {
-            let last = (index + 1) * max_frame >= block.len();
-            let kind = if index == 0 {
-                Kind::HEADERS
-            } else {
-                Kind::CONTINUATION
-            };
-            let flags = (u8::from(last) * 4) | u8::from(index == 0 && end);
-            frames
-                .extend_from_slice(&Header::new(fragment.len() as u32, kind, flags, id)?.encode());
-            frames.extend_from_slice(fragment);
-        }
+        let frames = crate::frame::encode_header_frames(&block, peer.max_frame_size, id, end)?;
         self.pending
             .insert(id, Pending::new(request.method, max_response));
         if !end {

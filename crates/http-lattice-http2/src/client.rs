@@ -13,10 +13,9 @@ use http_lattice_model::{Request, Response, semantics::authority};
 use http_lattice_platform::{HttpClient, StreamProvider};
 
 use crate::{
-    ClientConnection, Config, DEFAULT_MAX_FRAME_SIZE, Effects, Event, Scheme, SessionError,
+    ClientConnection, Config, DEFAULT_MAX_FRAME_SIZE, Event, Scheme,
+    wire::{Input, check_deadline, invalid_session, write_controls},
 };
-
-const READ_CHUNK: usize = 8192;
 
 /// HTTP/2 client using a caller-owned provider and monotonic clock.
 ///
@@ -114,79 +113,6 @@ impl<P: StreamProvider, C: Clock> HttpClient for Http2Client<P, C> {
     }
 }
 
-fn invalid_session(error: SessionError) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, error)
-}
-
-fn check_deadline(clock: &impl Clock, deadline: Instant) -> io::Result<()> {
-    if clock.now() >= deadline {
-        Err(io::ErrorKind::TimedOut.into())
-    } else {
-        Ok(())
-    }
-}
-
-struct Input<R> {
-    reader: R,
-    bytes: Vec<u8>,
-    consumed: usize,
-}
-
-impl<R: AsyncRead> Input<R> {
-    fn new(reader: R) -> Self {
-        Self {
-            reader,
-            bytes: Vec::with_capacity(DEFAULT_MAX_FRAME_SIZE as usize + 9 + READ_CHUNK),
-            consumed: 0,
-        }
-    }
-
-    async fn next(
-        &mut self,
-        session: &mut ClientConnection,
-        clock: &impl Clock,
-        deadline: Instant,
-    ) -> io::Result<Effects> {
-        loop {
-            check_deadline(clock, deadline)?;
-            let remaining = &self.bytes[self.consumed..];
-            if let Some((effects, suffix)) =
-                session.observe_bytes(remaining).map_err(invalid_session)?
-            {
-                self.consumed += remaining.len() - suffix.len();
-                return Ok(effects);
-            }
-            if self.consumed != 0 {
-                self.bytes.drain(..self.consumed);
-                self.consumed = 0;
-            }
-            let before = self.bytes.len();
-            let count = match self.reader.read_append(&mut self.bytes).await {
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                result => result?,
-            };
-            if self.bytes.len().checked_sub(before) != Some(count) {
-                return Err(io::ErrorKind::InvalidData.into());
-            }
-            if count == 0 {
-                return Err(io::ErrorKind::UnexpectedEof.into());
-            }
-        }
-    }
-}
-
-async fn controls(writer: &mut impl AsyncWrite, effects: &Effects) -> io::Result<()> {
-    if !effects.controls.is_empty() {
-        let mut bytes = Vec::new();
-        for control in &effects.controls {
-            control.encode(&mut bytes);
-        }
-        write_all(writer, &bytes).await?;
-        writer.flush().await?;
-    }
-    Ok(())
-}
-
 async fn exchange(
     reader: impl AsyncRead,
     mut writer: impl AsyncWrite,
@@ -200,8 +126,10 @@ async fn exchange(
     write_all(&mut writer, &preface).await?;
     writer.flush().await?;
     while !session.ready() {
-        let effects = input.next(&mut session, clock, deadline).await?;
-        controls(&mut writer, &effects).await?;
+        let effects = input
+            .next(clock, deadline, |frame| session.observe(frame))
+            .await?;
+        write_controls(&mut writer, &effects.controls).await?;
     }
     let opened = session.open(request, limit).map_err(invalid_session)?;
     write_all(&mut writer, &opened.headers).await?;
@@ -226,8 +154,10 @@ async fn exchange(
                 continue;
             }
         }
-        let effects = input.next(&mut session, clock, deadline).await?;
-        controls(&mut writer, &effects).await?;
+        let effects = input
+            .next(clock, deadline, |frame| session.observe(frame))
+            .await?;
+        write_controls(&mut writer, &effects.controls).await?;
         for event in effects.events {
             match event {
                 Event::Response { stream, response } if stream == opened.stream => {

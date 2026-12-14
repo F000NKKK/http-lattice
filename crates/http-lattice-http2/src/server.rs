@@ -161,6 +161,15 @@ impl ServerMessageCodec {
         method: &Method,
         response: &Response,
     ) -> Result<Vec<u8>, SessionError> {
+        self.encode_response_head_up_to(method, response, self.max_list)
+    }
+
+    fn encode_response_head_up_to(
+        &self,
+        method: &Method,
+        response: &Response,
+        peer_limit: usize,
+    ) -> Result<Vec<u8>, SessionError> {
         let code = response.status.as_u16();
         if response.version != Version::Http2
             || code < 200
@@ -201,7 +210,7 @@ impl ServerMessageCodec {
                         .map(|field| borrowed(field.name().as_bytes(), field.value())),
                 )
         };
-        encode_bounded(fields, self.max_block, self.max_list)
+        encode_bounded(fields, self.max_block, self.max_list.min(peer_limit))
     }
 }
 
@@ -209,5 +218,11 @@ fn text(field: Option<Vec<u8>>) -> Result<String, SessionError> {
     String::from_utf8(field.ok_or(SessionError::Message)?).map_err(|_| SessionError::Message)
 }
 
+mod connection;
 #[cfg(test)]
 mod tests;
+pub use connection::{ServerConnection, ServerEffects};
+#[cfg(feature = "server")]
+mod driver;
+#[cfg(feature = "server")]
+pub use driver::{ServeOptions, serve_one_until};

@@ -363,3 +363,25 @@ impl Iterator for Settings<'_> {
         })
     }
 }
+
+pub(crate) fn encode_header_frames(
+    block: &[u8],
+    max_frame: u32,
+    id: StreamId,
+    end: bool,
+) -> Result<Vec<u8>, Error> {
+    let chunks = block.chunks(max_frame as usize);
+    let count = chunks.len();
+    let mut frames = Vec::new();
+    for (index, fragment) in chunks.enumerate() {
+        let kind = if index == 0 {
+            Kind::HEADERS
+        } else {
+            Kind::CONTINUATION
+        };
+        let flags = (u8::from(index + 1 == count) * 4) | u8::from(index == 0 && end);
+        frames.extend_from_slice(&Header::new(fragment.len() as u32, kind, flags, id)?.encode());
+        frames.extend_from_slice(fragment);
+    }
+    Ok(frames)
+}

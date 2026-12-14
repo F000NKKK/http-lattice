@@ -75,7 +75,11 @@ The server message codec accepts complete HPACK header blocks in wire order.
 It verifies the transport scheme, origin target, authority/Host consistency
 and body length, and encodes bounded final response headers. HTTP/2
 connection state still owns stream admission, continuation sequencing and
-flow control. The server message codec alone is not a listener.
+flow control. The sequential server connection reuses endpoint SETTINGS,
+continuation tracking and flow windows. Its one-shot driver uses the same
+incremental frame I/O as the client. The application owns TCP/TLS and
+the accepted stream; a caller deadline bounds preface, request, handler
+and response. No listener or multiplexed handler scheduler is provided.
 
 ## Shared HTTP semantics
 

@@ -1,4 +1,4 @@
-//! Peer SETTINGS state and acknowledgement sequencing for a client.
+//! Peer SETTINGS state and acknowledgement sequencing for either endpoint.
 
 use crate::{DEFAULT_MAX_FRAME_SIZE, DEFAULT_WINDOW, Error, Frame, Kind, SendWindows};
 
@@ -41,7 +41,7 @@ pub enum SettingsAction {
     Acknowledged,
 }
 
-/// Client-side connection preface and SETTINGS synchronization.
+/// Connection preface and SETTINGS synchronization. The default is client-side.
 /// The caller sends the magic preface and initial settings, and reports
 /// each locally sent SETTINGS frame. Errors are connection-terminal;
 /// the driver must not continue using partially applied settings.
@@ -50,15 +50,24 @@ pub struct SettingsExchange {
     peer: PeerSettings,
     received_initial: bool,
     awaiting_ack: usize,
+    client_peer: bool,
 }
 
 impl SettingsExchange {
+    /// Tracks SETTINGS received from clients at a server.
+    pub fn for_server() -> Self {
+        Self {
+            client_peer: true,
+            ..Self::default()
+        }
+    }
+
     /// Current peer limits.
     pub const fn peer(&self) -> &PeerSettings {
         &self.peer
     }
 
-    /// Whether a non-ACK initial server SETTINGS has arrived.
+    /// Whether a non-ACK initial peer SETTINGS has arrived.
     pub const fn received_initial(&self) -> bool {
         self.received_initial
     }
@@ -74,9 +83,9 @@ impl SettingsExchange {
         Ok(())
     }
 
-    /// Validates the initial server frame and applies peer SETTINGS in
+    /// Validates the initial peer frame and applies peer SETTINGS in
     /// wire order, including per-stream flow-control changes. The first
-    /// server frame must be non-ACK SETTINGS.
+    /// peer frame must be non-ACK SETTINGS.
     pub fn observe(
         &mut self,
         frame: Frame<'_>,
@@ -97,7 +106,7 @@ impl SettingsExchange {
             match setting.id {
                 1 => self.peer.header_table_size = setting.value,
                 // A server must not send SETTINGS_ENABLE_PUSH.
-                2 => return Err(Error::Protocol),
+                2 if !self.client_peer => return Err(Error::Protocol),
                 3 => self.peer.max_concurrent_streams = Some(setting.value),
                 4 => {
                     windows.set_initial(setting.value)?;

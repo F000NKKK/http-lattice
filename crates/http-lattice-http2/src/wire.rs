@@ -1,0 +1,112 @@
+//! Shared incremental frame I/O for both HTTP/2 endpoint roles.
+
+use std::{io, time::Instant};
+
+use async_lattice::{
+    io::{AsyncRead, AsyncWrite, write_all},
+    runtime::timer::Clock,
+};
+
+use crate::{Control, DEFAULT_MAX_FRAME_SIZE, Frame, SessionError};
+
+const READ_CHUNK: usize = 8192;
+
+pub(super) fn invalid_session(error: SessionError) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, error)
+}
+
+pub(super) fn check_deadline(clock: &impl Clock, deadline: Instant) -> io::Result<()> {
+    if clock.now() >= deadline {
+        Err(io::ErrorKind::TimedOut.into())
+    } else {
+        Ok(())
+    }
+}
+
+pub(super) struct Input<R> {
+    reader: R,
+    bytes: Vec<u8>,
+    consumed: usize,
+}
+
+impl<R: AsyncRead> Input<R> {
+    pub(super) fn new(reader: R) -> Self {
+        Self {
+            reader,
+            bytes: Vec::with_capacity(DEFAULT_MAX_FRAME_SIZE as usize + 9 + READ_CHUNK),
+            consumed: 0,
+        }
+    }
+
+    async fn fill(&mut self, clock: &impl Clock, deadline: Instant) -> io::Result<()> {
+        if self.consumed != 0 {
+            self.bytes.drain(..self.consumed);
+            self.consumed = 0;
+        }
+        let before = self.bytes.len();
+        let count = loop {
+            check_deadline(clock, deadline)?;
+            match self.reader.read_append(&mut self.bytes).await {
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                result => break result?,
+            }
+        };
+        if self.bytes.len().checked_sub(before) != Some(count) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if count == 0 {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "server")]
+    pub(super) async fn preface(
+        &mut self,
+        clock: &impl Clock,
+        deadline: Instant,
+    ) -> io::Result<&[u8]> {
+        use crate::CLIENT_PREFACE;
+        while self.bytes.len() < CLIENT_PREFACE.len() {
+            self.fill(clock, deadline).await?;
+        }
+        check_deadline(clock, deadline)?;
+        self.consumed = CLIENT_PREFACE.len();
+        Ok(&self.bytes[..self.consumed])
+    }
+
+    pub(super) async fn next<T>(
+        &mut self,
+        clock: &impl Clock,
+        deadline: Instant,
+        mut observe: impl FnMut(Frame<'_>) -> Result<T, SessionError>,
+    ) -> io::Result<T> {
+        loop {
+            check_deadline(clock, deadline)?;
+            let remaining = &self.bytes[self.consumed..];
+            if let Some((frame, suffix)) = Frame::parse(remaining, DEFAULT_MAX_FRAME_SIZE)
+                .map_err(|error| invalid_session(error.into()))?
+            {
+                let result = observe(frame).map_err(invalid_session)?;
+                self.consumed += remaining.len() - suffix.len();
+                return Ok(result);
+            }
+            self.fill(clock, deadline).await?;
+        }
+    }
+}
+
+pub(super) async fn write_controls(
+    writer: &mut impl AsyncWrite,
+    controls: &[Control],
+) -> io::Result<()> {
+    if !controls.is_empty() {
+        let mut bytes = Vec::new();
+        for control in controls {
+            control.encode(&mut bytes);
+        }
+        write_all(writer, &bytes).await?;
+        writer.flush().await?;
+    }
+    Ok(())
+}

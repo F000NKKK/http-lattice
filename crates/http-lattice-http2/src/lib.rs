@@ -13,6 +13,8 @@ mod sequence;
 pub mod server;
 mod settings;
 mod stream;
+#[cfg(any(feature = "client", feature = "server"))]
+mod wire;
 
 #[cfg(feature = "client")]
 pub use client::Http2Client;
