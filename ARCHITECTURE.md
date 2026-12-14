@@ -70,3 +70,15 @@ or HTTP/3; extend the shared model when common semantics change.
 HPACK accepts borrowed fields as encoder input, and validated lowercase
 header names and values can move directly from HPACK output into the common
 HTTP model. HTTP/2 adds only pseudo-field and version-specific restrictions.
+
+## Client connection engine
+
+ClientConnection composes the existing frame, compression, stream and
+flow-control primitives. It emits a client preface, request header blocks,
+DATA headers with explicit credit, control frames and owned response events.
+Request bodies stay with the caller; response bodies have per-stream limits.
+A complete inbound frame is processed synchronously, without network I/O,
+tasks or a queue. The caller must serialize output and retire the transport
+on any inbound error. This initial client engine is conservative: malformed
+stream messages terminate the connection, and full transport integration,
+interoperability, timeout and scheduling tests remain necessary.

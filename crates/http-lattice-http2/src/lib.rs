@@ -2,13 +2,17 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod connection;
 mod flow;
 mod frame;
+mod message;
 mod receive;
 mod sequence;
 mod settings;
 mod stream;
 
+pub use connection::{ClientConnection, Config, Control, Effects, Event, OpenedRequest, SessionError};
+pub use message::Scheme;
 pub use flow::{DEFAULT_WINDOW, MAX_WINDOW, SendWindows};
 pub use frame::{Error, Frame, Header, Kind, Setting, Settings, StreamId};
 pub use http_lattice_hpack as hpack;
