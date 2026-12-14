@@ -9,3 +9,4 @@ description = "Sans-I/O HTTP/2 binary framing and protocol state."
 
 [dependencies]
 http-lattice-hpack.workspace = true
+http-lattice-model.workspace = true

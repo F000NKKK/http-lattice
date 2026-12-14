@@ -1,9 +1,12 @@
 //! Strict one-shot HTTP/1 message framing.
 
-use std::{io, net::Ipv6Addr};
+use std::io;
 
 use async_lattice::io::{AsyncRead, AsyncWrite, write_all};
-use http_lattice_model::{Header, Headers, Request, Response, StatusCode, Version};
+use http_lattice_model::{
+    Header, Headers, Request, Response, StatusCode, Version,
+    semantics::{BodyRule, authority, content_length, response_body_rule, trim_ows, validate_trailers},
+};
 
 mod input;
 pub(super) use input::Input;
@@ -16,43 +19,6 @@ fn invalid(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, reason)
 }
 
-fn trim_ows(value: &[u8]) -> &[u8] {
-    let start = value.iter().position(|&b| !matches!(b, b' ' | b'\t'));
-    let end = value.iter().rposition(|&b| !matches!(b, b' ' | b'\t'));
-    match (start, end) {
-        (Some(start), Some(end)) => &value[start..=end],
-        _ => &[],
-    }
-}
-
-fn valid_host(value: &[u8]) -> bool {
-    let Ok(value) = std::str::from_utf8(value) else {
-        return false;
-    };
-    let valid_port = |port: &str| {
-        !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok()
-    };
-    if let Some(rest) = value.strip_prefix('[') {
-        let Some((address, suffix)) = rest.split_once(']') else {
-            return false;
-        };
-        return address.parse::<Ipv6Addr>().is_ok()
-            && (suffix.is_empty() || suffix.strip_prefix(':').is_some_and(valid_port));
-    }
-    let host = if let Some((host, port)) = value.split_once(':') {
-        if !valid_port(port) {
-            return false;
-        }
-        host
-    } else {
-        value
-    };
-    !host.is_empty()
-        && host
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-}
-
 fn append(out: &mut Vec<u8>, value: &[u8]) -> io::Result<()> {
     if value.len() > MAX_HEAD - out.len() {
         return Err(invalid("HTTP request head exceeds limit"));
@@ -62,10 +28,7 @@ fn append(out: &mut Vec<u8>, value: &[u8]) -> io::Result<()> {
 }
 
 pub(super) fn encode_request(request: &Request, persistent: bool) -> io::Result<Vec<u8>> {
-    let mut hosts = request.headers.values("host");
-    if !hosts.next().is_some_and(valid_host) || hosts.next().is_some() {
-        return Err(invalid("HTTP request requires one valid Host"));
-    }
+    authority(&request.headers)?;
     if request.method.as_str() == "CONNECT" {
         return Err(invalid("CONNECT is not supported"));
     }
@@ -126,10 +89,7 @@ fn status(line: &[u8]) -> io::Result<(Version, StatusCode)> {
     {
         return Err(invalid("invalid HTTP status line"));
     }
-    let code = u16::from(code[0] - b'0') * 100
-        + u16::from(code[1] - b'0') * 10
-        + u16::from(code[2] - b'0');
-    Ok((version, StatusCode::new(code)?))
+    Ok((version, StatusCode::parse(code)?))
 }
 
 async fn fields<R: AsyncRead>(input: &mut Input<R>, mut budget: usize) -> io::Result<Headers> {
@@ -169,23 +129,7 @@ fn framing(
     status: StatusCode,
     headers: &Headers,
 ) -> io::Result<Framing> {
-    let mut lengths = headers.values("content-length");
-    let length = lengths
-        .next()
-        .map(|value| {
-            let value = trim_ows(value);
-            if value.is_empty() || !value.iter().all(u8::is_ascii_digit) {
-                return Err(invalid("invalid Content-Length"));
-            }
-            std::str::from_utf8(value)
-                .ok()
-                .and_then(|s| s.parse::<usize>().ok())
-                .ok_or_else(|| invalid("Content-Length overflow"))
-        })
-        .transpose()?;
-    if lengths.next().is_some() {
-        return Err(invalid("duplicate Content-Length"));
-    }
+    let length = content_length(headers)?;
     let mut encodings = headers.values("transfer-encoding");
     let encoding = encodings.next();
     if encodings.next().is_some() || (encoding.is_some() && length.is_some()) {
@@ -200,14 +144,15 @@ fn framing(
     if code == 101 {
         return Err(invalid("HTTP upgrade is not supported"));
     }
-    if code < 200 || code == 204 {
-        if length.is_some() || encoding.is_some() {
-            return Err(invalid("body framing forbidden for this status"));
+    match response_body_rule(method, status) {
+        BodyRule::Forbidden => {
+            if length.is_some() || encoding.is_some() {
+                return Err(invalid("body framing forbidden for this status"));
+            }
+            return Ok(Framing::Empty);
         }
-        return Ok(Framing::Empty);
-    }
-    if method == "HEAD" || code == 304 {
-        return Ok(Framing::Empty);
+        BodyRule::MetadataOnly => return Ok(Framing::Empty),
+        BodyRule::Allowed => {}
     }
     if encoding.is_some() {
         Ok(Framing::Chunked)
@@ -236,21 +181,7 @@ async fn chunked<R: AsyncRead>(
             .ok_or_else(|| invalid("chunk size overflow"))?;
         if count == 0 {
             let trailers = fields(input, MAX_HEAD).await?;
-            if trailers.iter().any(|field| {
-                matches!(
-                    field.name(),
-                    "transfer-encoding"
-                        | "content-length"
-                        | "host"
-                        | "connection"
-                        | "trailer"
-                        | "upgrade"
-                        | "content-encoding"
-                        | "content-type"
-                )
-            }) {
-                return Err(invalid("forbidden HTTP trailer"));
-            }
+            validate_trailers(&trailers)?;
             return Ok(trailers);
         }
         if count > limit - body.len() {

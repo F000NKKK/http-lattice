@@ -58,3 +58,11 @@ IDs, bounds live entries, tracks half-closure and reset, and stops admission
 on GOAWAY without replaying requests. Server push is not supported. These
 are independent sans-I/O primitives: the driver must coordinate credit,
 header validation, stream transitions and emission of control frames.
+
+## Shared HTTP semantics
+
+All wire engines use http-lattice-model for authority validation, field
+validation, optional whitespace, strict Content-Length parsing, response
+body rules, status codes and trailer policy. Version-specific framing and
+compression stay in their own crates. Do not copy these rules into HTTP/2
+or HTTP/3; extend the shared model when common semantics change.

@@ -5,6 +5,7 @@
 use std::io;
 
 mod headers;
+pub mod semantics;
 pub use headers::{Header, Headers};
 
 fn invalid() -> io::Error {
@@ -75,6 +76,8 @@ pub enum Version {
     Http10,
     /// HTTP/1.1.
     Http11,
+    /// HTTP/2.
+    Http2,
 }
 
 /// Validated three-digit HTTP status code.
@@ -89,6 +92,17 @@ impl StatusCode {
         } else {
             Err(invalid())
         }
+    }
+
+    /// Parses exactly three ASCII decimal digits.
+    pub fn parse(bytes: &[u8]) -> io::Result<Self> {
+        if bytes.len() != 3 || !bytes.iter().all(u8::is_ascii_digit) {
+            return Err(invalid());
+        }
+        let code = u16::from(bytes[0] - b'0') * 100
+            + u16::from(bytes[1] - b'0') * 10
+            + u16::from(bytes[2] - b'0');
+        Self::new(code)
     }
 
     /// Numeric wire value.
