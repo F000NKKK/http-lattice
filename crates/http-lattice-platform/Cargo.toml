@@ -8,6 +8,9 @@ repository.workspace = true
 description = "Runtime-neutral HTTP and connected-stream contracts."
 
 [features]
+linux = ["async-lattice/linux", "transport-lattice?/linux", "tls-lattice?/linux"]
+windows = ["async-lattice/windows", "transport-lattice?/windows", "tls-lattice?/windows"]
+macos = ["async-lattice/macos", "transport-lattice?/macos", "tls-lattice?/macos"]
 default = []
 tcp = ["dep:transport-lattice"]
 tls = ["tcp", "dep:tls-lattice"]

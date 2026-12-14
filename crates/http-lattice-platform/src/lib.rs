@@ -14,10 +14,10 @@ use http_lattice_model::{Request, Response};
 #[cfg(feature = "tcp")]
 mod provider;
 
-#[cfg(feature = "tls")]
-pub use provider::{HttpAlpn, TlsProvider};
 #[cfg(feature = "tcp")]
 pub use provider::TcpProvider;
+#[cfg(feature = "tls")]
+pub use provider::{HttpAlpn, TlsProvider};
 
 /// HTTP client configured for a caller-selected endpoint and transport.
 /// Implementations must bound the response body while receiving it and

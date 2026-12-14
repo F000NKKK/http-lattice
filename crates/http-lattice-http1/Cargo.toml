@@ -8,6 +8,9 @@ repository.workspace = true
 description = "HTTP/1.1 client engine over Async Lattice I/O."
 
 [features]
+linux = ["http-lattice-platform/linux", "async-lattice/linux"]
+windows = ["http-lattice-platform/windows", "async-lattice/windows"]
+macos = ["http-lattice-platform/macos", "async-lattice/macos"]
 default = []
 tls = ["http-lattice-platform/tls"]
 
