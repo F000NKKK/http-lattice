@@ -1,5 +1,27 @@
 <div align="center">
 
+<a id="top"></a>
+
+# 📡 HTTP Lattice
+
+### Bounded HTTP/1.1 and HTTP/2 engines over caller-owned I/O
+
+[![CI](https://github.com/F000NKKK/http-lattice/actions/workflows/ci.yml/badge.svg)](https://github.com/F000NKKK/http-lattice/actions/workflows/ci.yml)
+[![License: MPL 2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
+[![Rust](https://img.shields.io/badge/Rust-2024-orange.svg)](Cargo.toml)
+
+🇺🇸 **English** | 🇷🇺 [Русский](README.ru.md)
+
+[Architecture](ARCHITECTURE.md) • [Source](crates/) • [Development](#-development)
+
+</div>
+
+---
+
+## 📖 Overview
+
+<div align="center">
+
 # HTTP Lattice
 
 ### Bounded HTTP/1.1 and HTTP/2 over caller-owned transport
@@ -88,3 +110,12 @@ No HTTP/3, pooled or multiplexed HTTP/2 driver, public streaming-body API,
 upgrades, general URL handling or HTTP/1.1 chunk extensions. HTTP/1.1 pool
 reuse is exclusive and conservative. The HTTP/2 server driver does not
 provide a TLS listener.
+
+## 🛠️ Development
+
+```sh
+cargo check --workspace
+cargo test --workspace
+```
+
+See the architecture and repository CI for the supported feature matrix.
