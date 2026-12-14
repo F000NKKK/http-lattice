@@ -42,7 +42,10 @@ impl AsyncWrite for &mut Writer {
 
 fn immediate<T>(future: impl Future<Output = T>) -> T {
     let mut future = std::pin::pin!(future);
-    match future.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+    match future
+        .as_mut()
+        .poll(&mut Context::from_waker(Waker::noop()))
+    {
         Poll::Ready(value) => value,
         Poll::Pending => panic!("in-memory I/O must be immediately ready"),
     }
@@ -163,9 +166,6 @@ fn request_validation_and_canonical_framing() {
     let encoded = std::str::from_utf8(&encoded).unwrap();
     assert!(encoded.contains("content-length: 3\r\n"));
     assert!(!encoded.contains("999"));
-    request
-        .headers
-        .insert("HOST", b"other".as_slice())
-        .unwrap();
+    request.headers.insert("HOST", b"other".as_slice()).unwrap();
     assert!(encode_request(&request).is_err());
 }
