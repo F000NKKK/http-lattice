@@ -196,7 +196,7 @@ impl ClientConnection {
             } else {
                 Kind::CONTINUATION
             };
-            let flags = u8::from(last) * 4 | u8::from(index == 0 && end);
+            let flags = (u8::from(last) * 4) | u8::from(index == 0 && end);
             frames
                 .extend_from_slice(&Header::new(fragment.len() as u32, kind, flags, id)?.encode());
             frames.extend_from_slice(fragment);
