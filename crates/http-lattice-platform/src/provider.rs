@@ -45,6 +45,17 @@ mod tls {
     }
 
     impl HttpAlpn {
+        /// Validates negotiation before any HTTP bytes are sent.
+        /// On a mismatch, attempts an orderly TLS close and returns the
+        /// negotiation error. Include this operation in the caller's deadline.
+        pub async fn validate_session<S: TlsSession>(self, session: S) -> io::Result<S> {
+            if let Err(error) = self.validate(session.alpn()) {
+                let _ = session.close().await;
+                return Err(error);
+            }
+            Ok(session)
+        }
+
         fn validate(self, negotiated: Option<&[u8]>) -> io::Result<()> {
             let valid = match self {
                 Self::Http1 => negotiated.is_none_or(|value| value == b"http/1.1"),
@@ -100,7 +111,7 @@ mod tls {
         async fn open(&self) -> io::Result<OpenedStream<Self::Reader, Self::Writer, Self::Driver>> {
             let opened = self.tcp.open().await?;
             let session = self.handshake.connect(opened.reader, opened.writer).await?;
-            self.alpn.validate(session.alpn())?;
+            let session = self.alpn.validate_session(session).await?;
             let (reader, writer, driver) = session.into_duplex()?;
             Ok(OpenedStream {
                 reader,
@@ -119,6 +130,54 @@ mod tls {
             assert!(HttpAlpn::Http1.validate(Some(b"http/1.1")).is_ok());
             assert!(HttpAlpn::Http1.validate(Some(b"h2")).is_err());
             assert!(HttpAlpn::Http1.validate(Some(b"h3")).is_err());
+        }
+
+        #[test]
+        fn alpn_mismatch_closes_tls_without_sending_application_data() {
+            use async_lattice::io::{AsyncRead, AsyncWrite};
+            use std::{
+                future::Future,
+                sync::atomic::{AtomicUsize, Ordering},
+                task::{Context, Poll, Waker},
+            };
+
+            struct Session<'a>(&'a AtomicUsize);
+            impl AsyncRead for Session<'_> {
+                async fn read_append(&mut self, _: &mut Vec<u8>) -> io::Result<usize> {
+                    panic!("must not read application bytes")
+                }
+            }
+            impl AsyncWrite for Session<'_> {
+                async fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                    panic!("must not write application bytes")
+                }
+                async fn flush(&mut self) -> io::Result<()> {
+                    panic!("must not flush application bytes")
+                }
+            }
+            impl TlsSession for Session<'_> {
+                fn version(&self) -> tls_lattice::model::TlsVersion {
+                    tls_lattice::model::TlsVersion::Tls13
+                }
+                fn alpn(&self) -> Option<&[u8]> {
+                    None
+                }
+                async fn close(self) -> io::Result<()> {
+                    self.0.fetch_add(1, Ordering::SeqCst);
+                    Err(io::ErrorKind::BrokenPipe.into())
+                }
+            }
+            let closes = AtomicUsize::new(0);
+            let mut reject = std::pin::pin!(HttpAlpn::Http2.validate_session(Session(&closes)));
+            let Poll::Ready(Err(error)) = reject
+                .as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+            else {
+                panic!("unexpected ALPN must fail");
+            };
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+            assert_eq!(error.to_string(), "unexpected HTTP ALPN");
+            assert_eq!(closes.load(Ordering::SeqCst), 1);
         }
 
         #[test]
