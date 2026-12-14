@@ -5,8 +5,8 @@ use std::{collections::HashMap, fmt};
 use http_lattice_model::{Request, semantics::valid_authority};
 
 use crate::{
-    CLIENT_PREFACE, ClientStreams, DEFAULT_WINDOW, Error, Frame, Header, HeaderSequence, Kind,
-    ReceiveWindows, Scheme, SendWindows, Setting, SettingsAction, SettingsExchange, StreamError,
+    CLIENT_PREFACE, ClientStreams, DEFAULT_MAX_FRAME_SIZE, DEFAULT_WINDOW, Error, Frame, Header,
+    HeaderSequence, Kind, ReceiveWindows, Scheme, SendWindows, Setting, SettingsAction, SettingsExchange, StreamError,
     StreamId, StreamState, hpack, message,
 };
 
@@ -248,6 +248,27 @@ impl ClientConnection {
         Ok(Header::new(count, Kind::DATA, u8::from(end), id)?)
     }
 
+    /// Parses and observes one frame from a caller-owned input buffer.
+    /// Incomplete input returns None without advancing session state. The
+    /// returned suffix must be retained for the next call. Invalid wire
+    /// input poisons the session, even before a complete payload arrives.
+    pub fn observe_bytes<'a>(
+        &mut self,
+        bytes: &'a [u8],
+    ) -> Result<Option<(Effects, &'a [u8])>, SessionError> {
+        if self.failed {
+            return Err(SessionError::Closed);
+        }
+        match Frame::parse(bytes, DEFAULT_MAX_FRAME_SIZE) {
+            Ok(Some((frame, suffix))) => Ok(Some((self.observe(frame)?, suffix))),
+            Ok(None) => Ok(None),
+            Err(error) => {
+                self.failed = true;
+                Err(error.into())
+            }
+        }
+    }
+
     /// Observes a complete frame and returns bounded per-frame effects.
     /// On any failure, the session is poisoned; the transport must close.
     pub fn observe(&mut self, frame: Frame<'_>) -> Result<Effects, SessionError> {
@@ -263,6 +284,9 @@ impl ClientConnection {
 
     fn observe_inner(&mut self, frame: Frame<'_>) -> Result<Effects, SessionError> {
         let header = frame.header();
+        if header.length() > DEFAULT_MAX_FRAME_SIZE {
+            return Err(Error::FrameSize.into());
+        }
         let id = header.stream();
         self.sequence.observe(header)?;
         let mut effects = Effects::default();
