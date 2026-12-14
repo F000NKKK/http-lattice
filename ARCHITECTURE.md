@@ -66,3 +66,7 @@ validation, optional whitespace, strict Content-Length parsing, response
 body rules, status codes and trailer policy. Version-specific framing and
 compression stay in their own crates. Do not copy these rules into HTTP/2
 or HTTP/3; extend the shared model when common semantics change.
+
+HPACK accepts borrowed fields as encoder input, and validated lowercase
+header names and values can move directly from HPACK output into the common
+HTTP model. HTTP/2 adds only pseudo-field and version-specific restrictions.

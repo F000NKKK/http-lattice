@@ -52,7 +52,27 @@ pub struct Field {
     pub never_index: bool,
 }
 
+/// Borrowed field for allocation-free input to the encoder.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldRef<'a> {
+    /// Opaque field name.
+    pub name: &'a [u8],
+    /// Opaque field value.
+    pub value: &'a [u8],
+    /// Requests the never-indexed representation.
+    pub never_index: bool,
+}
+
 impl Field {
+    /// Borrows an owned field for encoding.
+    pub fn as_ref(&self) -> FieldRef<'_> {
+        FieldRef {
+            name: &self.name,
+            value: &self.value,
+            never_index: self.never_index,
+        }
+    }
+
     fn size(&self) -> Result<usize, Error> {
         field_size(&self.name, &self.value)
     }
@@ -227,11 +247,19 @@ fn string<'a>(input: &mut &'a [u8], limit: usize) -> Result<Cow<'a, [u8]>, Error
 /// emitted with the never-indexed representation. The output is bounded
 /// before copying each string; partial output is discarded on error.
 pub fn encode(fields: &[Field], max_block: usize) -> Result<Vec<u8>, Error> {
+    encode_fields(fields.iter().map(Field::as_ref), max_block)
+}
+
+/// Encodes borrowed fields without copying them into an intermediate list.
+pub fn encode_fields<'a>(
+    fields: impl IntoIterator<Item = FieldRef<'a>>,
+    max_block: usize,
+) -> Result<Vec<u8>, Error> {
     let mut output = Vec::new();
     for field in fields {
         let sensitive = field.never_index
             || matches!(
-                field.name.as_slice(),
+                field.name,
                 b"authorization" | b"proxy-authorization" | b"cookie" | b"set-cookie"
             );
         if !sensitive
@@ -251,9 +279,9 @@ pub fn encode(fields: &[Field], max_block: usize) -> Result<Vec<u8>, Error> {
             .map_or(0, |index| index + 1);
         integer::encode(&mut output, index, 4, if sensitive { 0x10 } else { 0 });
         if index == 0 {
-            encode_string(&mut output, &field.name, max_block)?;
+            encode_string(&mut output, field.name, max_block)?;
         }
-        encode_string(&mut output, &field.value, max_block)?;
+        encode_string(&mut output, field.value, max_block)?;
     }
     Ok(output)
 }

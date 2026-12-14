@@ -13,16 +13,19 @@ impl Header {
     /// Validates the field, rejecting control bytes, CR/LF and invalid names.
     pub fn new(name: &str, value: impl Into<Vec<u8>>) -> io::Result<Self> {
         let value = value.into();
+        Self::from_lowercase(name.to_ascii_lowercase(), value)
+    }
+
+    /// Transfers an already lowercase name and owned value without copying.
+    /// Uppercase names are rejected rather than silently normalized.
+    pub fn from_lowercase(name: String, value: Vec<u8>) -> io::Result<Self> {
         if name.is_empty()
-            || !name.bytes().all(token_byte)
+            || !name.bytes().all(|byte| token_byte(byte) && !byte.is_ascii_uppercase())
             || value.iter().any(|&b| b != b'\t' && (b < 32 || b == 127))
         {
             return Err(invalid());
         }
-        Ok(Self {
-            name: name.to_ascii_lowercase(),
-            value,
-        })
+        Ok(Self { name, value })
     }
 
     /// Canonical lowercase name.
