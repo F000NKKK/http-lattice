@@ -6,8 +6,8 @@ use http_lattice_model::{Request, semantics::valid_authority};
 
 use crate::{
     CLIENT_PREFACE, ClientStreams, DEFAULT_MAX_FRAME_SIZE, DEFAULT_WINDOW, Error, Frame, Header,
-    HeaderSequence, Kind, ReceiveWindows, Scheme, SendWindows, Setting, SettingsAction, SettingsExchange, StreamError,
-    StreamId, StreamState, hpack, message,
+    HeaderSequence, Kind, ReceiveWindows, Scheme, SendWindows, Setting, SettingsAction,
+    SettingsExchange, StreamError, StreamId, StreamState, hpack, message,
 };
 
 mod control;
