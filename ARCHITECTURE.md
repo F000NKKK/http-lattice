@@ -43,3 +43,10 @@ No external HTTP or compression implementation is used. Connection preface
 exchange, SETTINGS state, flow control, stream state, HTTP semantics
 and a transport-driven client are subsequent stages; the feature is not
 advertised as a usable HTTP/2 implementation yet.
+
+The client-side SETTINGS state validates the initial server frame, tracks
+outstanding acknowledgements and applies outbound peer limits. SendWindows
+tracks connection and registered stream credit, preserves negative stream
+windows after reductions, and rejects overflow before changing a window.
+Receive-side credit, stream lifecycle and actual frame scheduling remain
+separate unfinished layers.

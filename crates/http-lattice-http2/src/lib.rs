@@ -2,12 +2,16 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod flow;
 mod frame;
 mod sequence;
+mod settings;
 
+pub use flow::{DEFAULT_WINDOW, MAX_WINDOW, SendWindows};
 pub use frame::{Error, Frame, Header, Kind, Setting, Settings, StreamId};
 pub use http_lattice_hpack as hpack;
 pub use sequence::HeaderSequence;
+pub use settings::{PeerSettings, SettingsAction, SettingsExchange};
 
 /// Initial HTTP/2 client connection preface.
 pub const CLIENT_PREFACE: &[u8; 24] = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";

@@ -47,10 +47,7 @@ fn bounds_and_invalid_huffman_poison_context() {
     let mut decoder = Decoder::new(4096, 1024, 41);
     assert_eq!(decoder.decode(b"\x82"), Err(Error::Limit));
     let mut decoder = Decoder::new(4096, 1024, 1024);
-    assert_eq!(
-        decoder.decode(b"\x41\x81\xff"),
-        Err(Error::InvalidHuffman)
-    );
+    assert_eq!(decoder.decode(b"\x41\x81\xff"), Err(Error::InvalidHuffman));
     let mut decoder = Decoder::new(4096, 1024, 1024);
     assert_eq!(decoder.decode(b"\x82\x20"), Err(Error::InvalidTableSize));
     let mut decoder = Decoder::new(4096, 1024, 1024);
@@ -76,8 +73,8 @@ fn literal_roundtrip_and_sensitive_field() {
 fn rfc_huffman_request_and_decoded_bound() {
     // RFC 7541 Appendix C.4.1.
     let bytes = [
-        0x82, 0x86, 0x84, 0x41, 0x8c, 0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0,
-        0xab, 0x90, 0xf4, 0xff,
+        0x82, 0x86, 0x84, 0x41, 0x8c, 0xf1, 0xe3, 0xc2, 0xe5, 0xf2, 0x3a, 0x6b, 0xa0, 0xab, 0x90,
+        0xf4, 0xff,
     ];
     let mut decoder = Decoder::new(4096, 1024, 1024);
     let fields = decoder.decode(&bytes).unwrap();
