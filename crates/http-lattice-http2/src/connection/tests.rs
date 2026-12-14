@@ -99,3 +99,73 @@ fn cancel_does_not_break_other_streams() {
     let effects = observe(&mut session, Kind::HEADERS, 5, b, b"\x88").unwrap();
     assert!(matches!(&effects.events[..], [Event::Response { stream, .. }] if *stream == b));
 }
+
+#[test]
+fn incremental_input_preserves_suffix_and_waits_for_payload() {
+    let (mut session, _) =
+        ClientConnection::new("localhost".into(), Scheme::Https, Config::default()).unwrap();
+    let zero = StreamId::new(0).unwrap();
+    let settings = Header::new(6, Kind::SETTINGS, 0, zero).unwrap().encode();
+    let ping = Header::new(8, Kind::PING, 0, zero).unwrap().encode();
+    let mut bytes = settings.to_vec();
+    bytes.extend_from_slice(&Setting { id: 5, value: 32768 }.encode());
+    bytes.extend_from_slice(&ping);
+    bytes.extend_from_slice(b"12345678");
+
+    for end in 0..15 {
+        assert!(session.observe_bytes(&bytes[..end]).unwrap().is_none());
+        assert!(!session.ready());
+    }
+    let (effects, suffix) = session.observe_bytes(&bytes).unwrap().unwrap();
+    assert_eq!(effects.controls, [Control::SettingsAck]);
+    assert!(session.ready());
+    assert_eq!(suffix, &bytes[15..]);
+    let (effects, suffix) = session.observe_bytes(suffix).unwrap().unwrap();
+    assert_eq!(effects.controls, [Control::PingAck(*b"12345678")]);
+    assert!(suffix.is_empty());
+}
+
+#[test]
+fn oversized_input_is_rejected_before_payload_arrives() {
+    let mut session = session();
+    let zero = StreamId::new(0).unwrap();
+    let header = Header::new(DEFAULT_MAX_FRAME_SIZE + 1, Kind(99), 0, zero)
+        .unwrap()
+        .encode();
+    assert!(matches!(
+        session.observe_bytes(&header),
+        Err(SessionError::Wire(Error::FrameSize))
+    ));
+    assert!(session.failed());
+    assert!(matches!(
+        session.observe_bytes(&[]),
+        Err(SessionError::Closed)
+    ));
+}
+
+#[test]
+fn pre_parsed_frame_cannot_bypass_local_limit() {
+    let mut session = session();
+    let zero = StreamId::new(0).unwrap();
+    // Peer SETTINGS permits larger outbound frames, not inbound frames.
+    observe(
+        &mut session,
+        Kind::SETTINGS,
+        0,
+        zero,
+        &Setting { id: 5, value: 32768 }.encode(),
+    )
+    .unwrap();
+    let length = DEFAULT_MAX_FRAME_SIZE + 1;
+    let mut bytes = Header::new(length, Kind(99), 0, zero)
+        .unwrap()
+        .encode()
+        .to_vec();
+    bytes.resize(9 + length as usize, 0);
+    let frame = Frame::parse(&bytes, 32768).unwrap().unwrap().0;
+    assert!(matches!(
+        session.observe(frame),
+        Err(SessionError::Wire(Error::FrameSize))
+    ));
+    assert!(session.failed());
+}
