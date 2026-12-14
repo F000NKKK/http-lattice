@@ -1,0 +1,12 @@
+[package]
+name = "http-lattice-platform"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Runtime-neutral HTTP and connected-stream contracts."
+
+[dependencies]
+async-lattice.workspace = true
+http-lattice-model.workspace = true

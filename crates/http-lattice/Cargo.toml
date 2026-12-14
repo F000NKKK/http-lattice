@@ -1,0 +1,18 @@
+[package]
+name = "http-lattice"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Unified HTTP Lattice facade."
+
+[features]
+default = []
+http1 = ["dep:http-lattice-http1"]
+tls = ["http1", "http-lattice-http1/tls"]
+
+[dependencies]
+http-lattice-model.workspace = true
+http-lattice-platform.workspace = true
+http-lattice-http1 = { workspace = true, optional = true }

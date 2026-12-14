@@ -1,0 +1,26 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo test --workspace --all-features
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo doc --workspace --all-features --no-deps
+      - run: cargo check -p http-lattice --no-default-features
+      - name: No external runtime
+        shell: bash
+        run: |
+          deps=$(cargo tree -p http-lattice --all-features -e normal --prefix none --format '{p}')
+          if printf '%s\n' "$deps" | grep -E '^(tokio|async-io|hyper-util|async-executor|smol) v'; then
+            exit 1
+          fi

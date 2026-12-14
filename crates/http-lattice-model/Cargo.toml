@@ -1,0 +1,11 @@
+[package]
+name = "http-lattice-model"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Canonical HTTP message and URI types."
+
+[dependencies]
+http.workspace = true
