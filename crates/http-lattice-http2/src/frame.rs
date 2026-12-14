@@ -114,8 +114,15 @@ impl Header {
         let length = self.length.to_be_bytes();
         let stream = self.stream.0.to_be_bytes();
         [
-            length[1], length[2], length[3], self.kind.0, self.flags, stream[0], stream[1],
-            stream[2], stream[3],
+            length[1],
+            length[2],
+            length[3],
+            self.kind.0,
+            self.flags,
+            stream[0],
+            stream[1],
+            stream[2],
+            stream[3],
         ]
     }
 

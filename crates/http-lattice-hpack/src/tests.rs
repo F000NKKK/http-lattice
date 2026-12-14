@@ -23,7 +23,10 @@ fn rfc_request_example_without_huffman() {
         ]
     );
     assert_eq!(decoder.table_size(), 57);
-    assert_eq!(decoder.decode(b"\xbe").unwrap()[0], field(b":authority", b"www.example.com"));
+    assert_eq!(
+        decoder.decode(b"\xbe").unwrap()[0],
+        field(b":authority", b"www.example.com")
+    );
 }
 
 #[test]
@@ -44,7 +47,10 @@ fn bounds_and_unsupported_huffman_poison_context() {
     let mut decoder = Decoder::new(4096, 1024, 41);
     assert_eq!(decoder.decode(b"\x82"), Err(Error::Limit));
     let mut decoder = Decoder::new(4096, 1024, 1024);
-    assert_eq!(decoder.decode(b"\x41\x81\xff"), Err(Error::UnsupportedHuffman));
+    assert_eq!(
+        decoder.decode(b"\x41\x81\xff"),
+        Err(Error::UnsupportedHuffman)
+    );
     let mut decoder = Decoder::new(4096, 1024, 1024);
     assert_eq!(decoder.decode(b"\x82\x20"), Err(Error::InvalidTableSize));
     let mut decoder = Decoder::new(4096, 1024, 1024);
