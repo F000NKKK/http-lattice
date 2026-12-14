@@ -119,15 +119,10 @@ mod tests {
     use crate::{Header, Setting, StreamId};
 
     fn wire(kind: Kind, flags: u8, payload: &[u8]) -> Vec<u8> {
-        let mut wire = Header::new(
-            payload.len() as u32,
-            kind,
-            flags,
-            StreamId::new(0).unwrap(),
-        )
-        .unwrap()
-        .encode()
-        .to_vec();
+        let mut wire = Header::new(payload.len() as u32, kind, flags, StreamId::new(0).unwrap())
+            .unwrap()
+            .encode()
+            .to_vec();
         wire.extend_from_slice(payload);
         wire
     }
@@ -165,7 +160,10 @@ mod tests {
             Ok(SettingsAction::Acknowledged)
         );
         assert_eq!(state.awaiting_ack(), 0);
-        assert_eq!(observe(&mut state, &mut windows, &ack), Err(Error::Protocol));
+        assert_eq!(
+            observe(&mut state, &mut windows, &ack),
+            Err(Error::Protocol)
+        );
     }
 
     #[test]
@@ -173,6 +171,9 @@ mod tests {
         let mut state = SettingsExchange::default();
         let mut windows = SendWindows::new(1);
         let settings = wire(Kind::SETTINGS, 0, &Setting { id: 2, value: 0 }.encode());
-        assert_eq!(observe(&mut state, &mut windows, &settings), Err(Error::Protocol));
+        assert_eq!(
+            observe(&mut state, &mut windows, &settings),
+            Err(Error::Protocol)
+        );
     }
 }

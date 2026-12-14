@@ -158,11 +158,17 @@ mod tests {
         let mut windows = SendWindows::new(1);
         windows.open(stream).unwrap();
         windows.update(stream, MAX_WINDOW - DEFAULT_WINDOW).unwrap();
-        assert_eq!(windows.set_initial(DEFAULT_WINDOW + 1), Err(Error::FlowControl));
+        assert_eq!(
+            windows.set_initial(DEFAULT_WINDOW + 1),
+            Err(Error::FlowControl)
+        );
         assert_eq!(windows.initial(), DEFAULT_WINDOW);
         assert_eq!(windows.stream(stream), Some(i64::from(MAX_WINDOW)));
         assert_eq!(windows.update(stream, 1), Err(Error::FlowControl));
-        assert_eq!(windows.consume(stream, DEFAULT_WINDOW + 1), Err(Error::FlowControl));
+        assert_eq!(
+            windows.consume(stream, DEFAULT_WINDOW + 1),
+            Err(Error::FlowControl)
+        );
         assert_eq!(windows.connection(), DEFAULT_WINDOW);
         assert_eq!(windows.stream(stream), Some(i64::from(MAX_WINDOW)));
     }
