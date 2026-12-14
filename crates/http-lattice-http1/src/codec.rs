@@ -6,7 +6,7 @@ use async_lattice::io::{AsyncRead, AsyncWrite, write_all};
 use http_lattice_model::{Header, Headers, Request, Response, StatusCode, Version};
 
 mod input;
-use input::Input;
+pub(super) use input::Input;
 
 const MAX_HEAD: usize = 32 * 1024;
 const MAX_FIELDS: usize = 128;
@@ -61,7 +61,7 @@ fn append(out: &mut Vec<u8>, value: &[u8]) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn encode_request(request: &Request) -> io::Result<Vec<u8>> {
+pub(super) fn encode_request(request: &Request, persistent: bool) -> io::Result<Vec<u8>> {
     let mut hosts = request.headers.values("host");
     if !hosts.next().is_some_and(valid_host) || hosts.next().is_some() {
         return Err(invalid("HTTP request requires one valid Host"));
@@ -92,7 +92,11 @@ pub(super) fn encode_request(request: &Request) -> io::Result<Vec<u8>> {
     }
     append(&mut out, b"content-length: ")?;
     append(&mut out, request.body.len().to_string().as_bytes())?;
-    append(&mut out, b"\r\nconnection: close\r\n\r\n")?;
+    if persistent {
+        append(&mut out, b"\r\n\r\n")?;
+    } else {
+        append(&mut out, b"\r\nconnection: close\r\n\r\n")?;
+    }
     Ok(out)
 }
 
@@ -259,23 +263,35 @@ async fn chunked<R: AsyncRead>(
     }
 }
 
+// A response is reusable only when its boundary was explicit and the peer
+// did not request closure. HTTP/1.0 is conservatively never pooled.
+fn reusable(version: Version, headers: &Headers, framing: &Framing) -> bool {
+    version == Version::Http11
+        && !matches!(framing, Framing::Close)
+        && !headers.values("connection").any(|value| {
+            value
+                .split(|&b| b == b',')
+                .any(|token| trim_ows(token).eq_ignore_ascii_case(b"close"))
+        })
+}
+
 pub(super) async fn exchange(
-    reader: impl AsyncRead,
-    mut writer: impl AsyncWrite,
-    request_head: Vec<u8>,
-    request: Request,
+    input: &mut Input<impl AsyncRead>,
+    writer: &mut impl AsyncWrite,
+    request_head: &[u8],
+    request: &Request,
     limit: usize,
-) -> io::Result<Response> {
-    write_all(&mut writer, &request_head).await?;
-    write_all(&mut writer, &request.body).await?;
+) -> io::Result<(Response, bool)> {
+    write_all(writer, request_head).await?;
+    write_all(writer, &request.body).await?;
     writer.flush().await?;
-    let mut input = Input::new(reader);
     for _ in 0..=8 {
-        let (version, status, headers) = head(&mut input).await?;
+        let (version, status, headers) = head(input).await?;
         let framing = framing(request.method.as_str(), version, status, &headers)?;
         if status.as_u16() < 200 {
             continue;
         }
+        let reusable = reusable(version, &headers, &framing);
         let mut body = Vec::new();
         let trailers = match framing {
             Framing::Empty => Headers::default(),
@@ -286,19 +302,25 @@ pub(super) async fn exchange(
                 input.exact(count, &mut body).await?;
                 Headers::default()
             }
-            Framing::Chunked => chunked(&mut input, limit, &mut body).await?,
+            Framing::Chunked => chunked(input, limit, &mut body).await?,
             Framing::Close => {
                 input.read_until_eof(limit, &mut body).await?;
                 Headers::default()
             }
         };
-        return Ok(Response {
-            version,
-            status,
-            headers,
-            trailers,
-            body,
-        });
+        // Unexpected bytes following a response must not be interpreted
+        // as the next response on a reused connection.
+        let reusable = reusable && input.prepare_for_idle();
+        return Ok((
+            Response {
+                version,
+                status,
+                headers,
+                trailers,
+                body,
+            },
+            reusable,
+        ));
     }
     Err(invalid("too many informational responses"))
 }

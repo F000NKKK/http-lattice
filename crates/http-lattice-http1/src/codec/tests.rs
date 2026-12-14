@@ -66,18 +66,20 @@ fn request(method: &str) -> Request {
 
 fn response(wire: &[u8], method: &str, limit: usize, chunk: usize) -> io::Result<Response> {
     let request = request(method);
-    let head = encode_request(&request)?;
+    let head = encode_request(&request, false)?;
     let mut writer = Writer::default();
+    let mut input = Input::new(Reader {
+        remaining: wire,
+        chunk,
+    });
     let result = immediate(exchange(
-        Reader {
-            remaining: wire,
-            chunk,
-        },
-        &mut writer,
-        head,
-        request,
+        &mut input,
+        &mut &mut writer,
+        &head,
+        &request,
         limit,
-    ));
+    ))
+    .map(|(response, _)| response);
     assert!(writer.0.starts_with(method.as_bytes()));
     assert!(writer.0.ends_with(b"\r\n\r\nabc"));
     result
@@ -162,10 +164,10 @@ fn request_validation_and_canonical_framing() {
         .headers
         .insert("content-length", b"999".as_slice())
         .unwrap();
-    let encoded = encode_request(&request).unwrap();
+    let encoded = encode_request(&request, false).unwrap();
     let encoded = std::str::from_utf8(&encoded).unwrap();
     assert!(encoded.contains("content-length: 3\r\n"));
     assert!(!encoded.contains("999"));
     request.headers.insert("HOST", b"other".as_slice()).unwrap();
-    assert!(encode_request(&request).is_err());
+    assert!(encode_request(&request, false).is_err());
 }

@@ -6,14 +6,14 @@ use super::invalid;
 
 const CHUNK: usize = 8192;
 
-pub(super) struct Input<R> {
+pub(crate) struct Input<R> {
     reader: R,
     bytes: Vec<u8>,
     consumed: usize,
 }
 
 impl<R: AsyncRead> Input<R> {
-    pub(super) fn new(reader: R) -> Self {
+    pub(crate) fn new(reader: R) -> Self {
         Self {
             reader,
             bytes: Vec::new(),
@@ -74,7 +74,23 @@ impl<R: AsyncRead> Input<R> {
         Ok(())
     }
 
-    pub(super) async fn read_until_eof(&mut self, limit: usize, out: &mut Vec<u8>) -> io::Result<()> {
+    pub(super) fn prepare_for_idle(&mut self) -> bool {
+        if self.consumed != self.bytes.len() {
+            return false;
+        }
+        self.bytes.clear();
+        self.consumed = 0;
+        if self.bytes.capacity() > CHUNK * 2 {
+            self.bytes.shrink_to(CHUNK);
+        }
+        true
+    }
+
+    pub(super) async fn read_until_eof(
+        &mut self,
+        limit: usize,
+        out: &mut Vec<u8>,
+    ) -> io::Result<()> {
         loop {
             let rest = &self.bytes[self.consumed..];
             if rest.len() > limit - out.len() {
