@@ -74,7 +74,7 @@ impl<R: AsyncRead> Input<R> {
         Ok(())
     }
 
-    pub(super) async fn to_eof(&mut self, limit: usize, out: &mut Vec<u8>) -> io::Result<()> {
+    pub(super) async fn read_until_eof(&mut self, limit: usize, out: &mut Vec<u8>) -> io::Result<()> {
         loop {
             let rest = &self.bytes[self.consumed..];
             if rest.len() > limit - out.len() {

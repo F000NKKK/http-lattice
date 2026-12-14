@@ -288,7 +288,7 @@ pub(super) async fn exchange(
             }
             Framing::Chunked => chunked(&mut input, limit, &mut body).await?,
             Framing::Close => {
-                input.to_eof(limit, &mut body).await?;
+                input.read_until_eof(limit, &mut body).await?;
                 Headers::default()
             }
         };
