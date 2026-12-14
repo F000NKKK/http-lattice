@@ -15,6 +15,7 @@ use async_lattice::runtime::timer::{Clock, TimeoutResult, timeout_at};
 use http_lattice_model::{Request, Response};
 use http_lattice_platform::{HttpClient, StreamProvider};
 
+pub use codec::request::{IncomingRequest, RequestReader, write_response_until};
 pub use http_lattice_platform::TcpProvider;
 #[cfg(feature = "tls")]
 pub use http_lattice_platform::TlsProvider;

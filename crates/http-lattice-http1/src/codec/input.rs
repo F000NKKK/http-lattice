@@ -35,6 +35,14 @@ impl<R: AsyncRead> Input<R> {
         Ok(count != 0)
     }
 
+    pub(super) async fn has_data(&mut self) -> io::Result<bool> {
+        if self.consumed < self.bytes.len() {
+            Ok(true)
+        } else {
+            self.fill().await
+        }
+    }
+
     /// Reads one CRLF-terminated line, including its delimiter in the limit.
     /// Search resumes at the incomplete suffix rather than rescanning the
     /// entire line on each partial read.

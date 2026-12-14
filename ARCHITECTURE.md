@@ -31,6 +31,18 @@ Connection: close or buffered suffixes are retained. Cancellation and errors
 drop the leased connection. Stale idle connections can fail the next exchange;
 no automatic retry is performed, particularly for POST.
 
+## Inbound HTTP/1.1 codec
+
+The request reader reuses field and transfer framing with the client. It
+keeps unread bytes for the next request, but cannot resume after a partial
+read is cancelled, times out or fails. A clean EOF is distinct from
+truncated input. Caller deadlines and per-request body limits are explicit.
+The response writer emits only final fixed-boundary HTTP/1.1 responses
+and requires the caller to discard the connection after any failed or
+cancelled write. The codec does not own listeners, TLS or routing and
+does not spawn tasks. Streaming application bodies, upgrades and interim
+server responses are outside this subset.
+
 ## HTTP/2 foundation
 
 The HTTP/2 crate owns borrowed binary frame views, frame header encoding,

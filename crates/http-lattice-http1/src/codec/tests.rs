@@ -171,3 +171,82 @@ fn request_validation_and_canonical_framing() {
     request.headers.insert("HOST", b"other".as_slice()).unwrap();
     assert!(encode_request(&request, false).is_err());
 }
+
+#[test]
+fn server_reads_fragmented_get_and_post_and_preserves_pipelined_bytes() {
+    let wire = b"GET /dns-query?dns=AA HTTP/1.1\r\nHost: localhost\r\n\r\nPOST /dns-query HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/dns-message\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc";
+    for chunk in [1, 7, 8192] {
+        let mut reader = crate::RequestReader::new(Reader {
+            remaining: wire,
+            chunk,
+        });
+        let get = immediate(reader.read(3)).unwrap().unwrap();
+        assert_eq!(get.request.method.as_str(), "GET");
+        assert_eq!(get.request.target.as_str(), "/dns-query?dns=AA");
+        assert!(get.request.body.is_empty());
+        assert!(!get.close_requested);
+        let post = immediate(reader.read(3)).unwrap().unwrap();
+        assert_eq!(post.request.method.as_str(), "POST");
+        assert_eq!(post.request.body, b"abc");
+        assert!(post.close_requested);
+        assert!(immediate(reader.read(3)).unwrap().is_none());
+    }
+}
+
+#[test]
+fn server_reads_chunked_body_and_separate_trailers() {
+    let wire = b"POST /dns-query HTTP/1.1\r\nHost: localhost\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nab\r\n1\r\nc\r\n0\r\nx-check: yes\r\n\r\n";
+    for chunk in [1, 7, 8192] {
+        let mut reader = crate::RequestReader::new(Reader {
+            remaining: wire,
+            chunk,
+        });
+        let post = immediate(reader.read(3)).unwrap().unwrap();
+        assert_eq!(post.request.body, b"abc");
+        assert_eq!(post.trailers.get("x-check"), Some(b"yes".as_slice()));
+        assert!(post.request.headers.get("x-check").is_none());
+    }
+}
+
+#[test]
+fn server_enforces_body_limit_and_does_not_resume_after_a_partial_message() {
+    for wire in [
+        b"POST /dns-query HTTP/1.1\r\nHost: localhost\r\nContent-Length: 4\r\n\r\n".as_slice(),
+        b"POST /dns-query HTTP/1.1\r\nHost: localhost\r\nContent-Length: 3\r\n\r\nab".as_slice(),
+        b"GET /dns-query HTTP/1.1\r\nHost: local".as_slice(),
+    ] {
+        let mut reader = crate::RequestReader::new(Reader {
+            remaining: wire,
+            chunk: 7,
+        });
+        assert!(immediate(reader.read(3)).is_err());
+        assert!(immediate(reader.read(3)).is_err());
+    }
+}
+
+#[test]
+fn server_distinguishes_clean_eof_from_an_incomplete_head() {
+    let wire = b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n";
+    let mut reader = crate::RequestReader::new(Reader {
+        remaining: wire,
+        chunk: 1,
+    });
+    assert!(immediate(reader.read(0)).unwrap().is_some());
+    assert!(immediate(reader.read(0)).unwrap().is_none());
+    assert!(immediate(reader.read(0)).unwrap().is_none());
+}
+
+#[test]
+fn server_rejects_missing_host_and_unsupported_request_form() {
+    for wire in [
+        b"GET / HTTP/1.1\r\n\r\n".as_slice(),
+        b"GET http://localhost/ HTTP/1.1\r\nHost: localhost\r\n\r\n".as_slice(),
+        b"GET / HTTP/1.0\r\nHost: localhost\r\n\r\n".as_slice(),
+    ] {
+        let mut reader = crate::RequestReader::new(Reader {
+            remaining: wire,
+            chunk: 8192,
+        });
+        assert!(immediate(reader.read(0)).is_err());
+    }
+}

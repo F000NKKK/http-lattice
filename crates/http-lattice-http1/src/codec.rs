@@ -11,6 +11,7 @@ use http_lattice_model::{
 };
 
 mod input;
+pub(super) mod request;
 pub(super) use input::Input;
 
 const MAX_HEAD: usize = 32 * 1024;
@@ -23,7 +24,7 @@ fn invalid(reason: &'static str) -> io::Error {
 
 fn append(out: &mut Vec<u8>, value: &[u8]) -> io::Result<()> {
     if value.len() > MAX_HEAD - out.len() {
-        return Err(invalid("HTTP request head exceeds limit"));
+        return Err(invalid("HTTP message head exceeds limit"));
     }
     out.extend_from_slice(value);
     Ok(())
@@ -125,13 +126,11 @@ enum Framing {
     Close,
 }
 
-fn framing(
-    method: &str,
-    version: Version,
-    status: StatusCode,
+fn transfer_is_chunked(
     headers: &Headers,
-) -> io::Result<Framing> {
-    let length = content_length(headers)?;
+    version: Version,
+    length: Option<usize>,
+) -> io::Result<bool> {
     let mut encodings = headers.values("transfer-encoding");
     let encoding = encodings.next();
     if encodings.next().is_some() || (encoding.is_some() && length.is_some()) {
@@ -142,13 +141,24 @@ fn framing(
     {
         return Err(invalid("unsupported transfer encoding"));
     }
+    Ok(encoding.is_some())
+}
+
+fn framing(
+    method: &str,
+    version: Version,
+    status: StatusCode,
+    headers: &Headers,
+) -> io::Result<Framing> {
+    let length = content_length(headers)?;
+    let chunked = transfer_is_chunked(headers, version, length)?;
     let code = status.as_u16();
     if code == 101 {
         return Err(invalid("HTTP upgrade is not supported"));
     }
     match response_body_rule(method, status) {
         BodyRule::Forbidden => {
-            if length.is_some() || encoding.is_some() {
+            if length.is_some() || chunked {
                 return Err(invalid("body framing forbidden for this status"));
             }
             return Ok(Framing::Empty);
@@ -156,7 +166,7 @@ fn framing(
         BodyRule::MetadataOnly => return Ok(Framing::Empty),
         BodyRule::Allowed => {}
     }
-    if encoding.is_some() {
+    if chunked {
         Ok(Framing::Chunked)
     } else if let Some(length) = length {
         Ok(Framing::Fixed(length))
@@ -199,13 +209,15 @@ async fn chunked<R: AsyncRead>(
 // A response is reusable only when its boundary was explicit and the peer
 // did not request closure. HTTP/1.0 is conservatively never pooled.
 fn reusable(version: Version, headers: &Headers, framing: &Framing) -> bool {
-    version == Version::Http11
-        && !matches!(framing, Framing::Close)
-        && !headers.values("connection").any(|value| {
-            value
-                .split(|&b| b == b',')
-                .any(|token| trim_ows(token).eq_ignore_ascii_case(b"close"))
-        })
+    version == Version::Http11 && !matches!(framing, Framing::Close) && !close_requested(headers)
+}
+
+fn close_requested(headers: &Headers) -> bool {
+    headers.values("connection").any(|value| {
+        value
+            .split(|&b| b == b',')
+            .any(|token| trim_ows(token).eq_ignore_ascii_case(b"close"))
+    })
 }
 
 pub(super) async fn exchange(

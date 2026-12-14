@@ -151,3 +151,118 @@ fn discards_connection_close_and_unexpected_suffix() {
         assert_eq!(client.provider.opens.load(Ordering::Relaxed), 2);
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn server_exchanges_get_and_post_over_native_tcp_and_reuses_connection() {
+    use async_lattice::native::Runtime;
+    use http_lattice_model::{Headers, StatusCode, Version};
+    use transport_lattice::{
+        NativeProvider,
+        platform::{TcpBind, TcpConnection, TcpListener},
+    };
+
+    let mut runtime = Runtime::new().unwrap();
+    let clock = runtime.handle();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    runtime
+        .block_on_until(deadline, async {
+            let provider = NativeProvider::new(clock.reactor().clone());
+            let listener = provider.bind("127.0.0.1:0".parse().unwrap()).await.unwrap();
+            let authority = listener.local_addr().unwrap().to_string();
+            let client = Http1Client::new(
+                TcpProvider::new(provider, listener.local_addr().unwrap()),
+                clock.clone(),
+            )
+            .with_pool(
+                &authority,
+                NonZeroUsize::new(1).unwrap(),
+                Duration::from_secs(2),
+                Duration::from_secs(2),
+            );
+            let server = async {
+                let (rx, mut tx) = listener.accept().await.unwrap().split();
+                let mut reader = RequestReader::new(rx);
+                for (method, body) in [("GET", b"".as_slice()), ("POST", b"dns".as_slice())] {
+                    let input = reader
+                        .read_until(&clock, deadline, 3)
+                        .await
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(input.request.method.as_str(), method);
+                    assert_eq!(input.request.body, body);
+                    let mut headers = Headers::default();
+                    headers
+                        .insert("content-type", b"application/dns-message".as_slice())
+                        .unwrap();
+                    let response = Response {
+                        version: Version::Http11,
+                        status: StatusCode::new(200).unwrap(),
+                        headers,
+                        trailers: Headers::default(),
+                        body: method.as_bytes().to_vec(),
+                    };
+                    write_response_until(
+                        &mut tx,
+                        &clock,
+                        deadline,
+                        &input,
+                        &response,
+                        method == "POST",
+                    )
+                    .await
+                    .unwrap();
+                }
+            };
+            let requester = async {
+                for method in ["GET", "POST"] {
+                    let mut query = request(&authority);
+                    query.method = Method::new(method).unwrap();
+                    if method == "POST" {
+                        query.body = b"dns".to_vec();
+                    }
+                    let response = client.execute(query, deadline, 4).await.unwrap();
+                    assert_eq!(response.body, method.as_bytes());
+                    assert_eq!(
+                        response.headers.get("content-type"),
+                        Some(b"application/dns-message".as_slice())
+                    );
+                }
+            };
+            async_lattice::join!(server, requester);
+        })
+        .unwrap();
+}
+
+#[test]
+fn server_does_not_resume_after_cancelling_a_pending_read() {
+    struct PendingReader;
+    impl AsyncRead for PendingReader {
+        async fn read_append(&mut self, _: &mut Vec<u8>) -> io::Result<usize> {
+            pending().await
+        }
+    }
+
+    let mut reader = RequestReader::new(PendingReader);
+    {
+        let mut next = std::pin::pin!(reader.read(4));
+        assert!(
+            next.as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
+    }
+    assert_eq!(
+        immediate(reader.read(4)).unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+
+    let now = Instant::now();
+    let mut reader = RequestReader::new(PendingReader);
+    let expired = immediate(reader.read_until(&ManualClock(Mutex::new(now)), now, 4));
+    assert_eq!(expired.unwrap_err().kind(), io::ErrorKind::TimedOut);
+    assert_eq!(
+        immediate(reader.read(4)).unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+}

@@ -10,7 +10,13 @@ Scope: one-shot origin-form requests; fixed, chunked and close-delimited
 responses; bounded headers and bodies; strict framing and one deadline.
 Optional exclusive connection pooling uses a fixed authority, bounded
 admission and idle/lifetime expiry. Chunk extensions, upgrades, general URI/URL handling, streaming
-public bodies, HTTP/3 and inbound HTTP are not implemented yet.
+public bodies and HTTP/3 are not implemented yet.
+
+The HTTP/1.1 server codec reads bounded origin-form requests and writes final
+fixed-length responses over an accepted stream. It keeps pipelined input in
+order, supports fixed and chunked request bodies, and exposes caller-clock
+deadlines. Applications still own listener admission, TLS, routing and response
+policy; this is not a standalone server.
 The optional HTTP/2 feature includes a one-request-per-connection client,
 binary framing and bounded HPACK with Huffman support. It accepts a caller
 transport and clock; persistent multiplexed sessions are not available yet.
