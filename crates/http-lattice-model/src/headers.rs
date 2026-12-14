@@ -20,7 +20,9 @@ impl Header {
     /// Uppercase names are rejected rather than silently normalized.
     pub fn from_lowercase(name: String, value: Vec<u8>) -> io::Result<Self> {
         if name.is_empty()
-            || !name.bytes().all(|byte| token_byte(byte) && !byte.is_ascii_uppercase())
+            || !name
+                .bytes()
+                .all(|byte| token_byte(byte) && !byte.is_ascii_uppercase())
             || value.iter().any(|&b| b != b'\t' && (b < 32 || b == 127))
         {
             return Err(invalid());

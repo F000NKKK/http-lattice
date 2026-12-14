@@ -5,7 +5,9 @@ use std::io;
 use async_lattice::io::{AsyncRead, AsyncWrite, write_all};
 use http_lattice_model::{
     Header, Headers, Request, Response, StatusCode, Version,
-    semantics::{BodyRule, authority, content_length, response_body_rule, trim_ows, validate_trailers},
+    semantics::{
+        BodyRule, authority, content_length, response_body_rule, trim_ows, validate_trailers,
+    },
 };
 
 mod input;

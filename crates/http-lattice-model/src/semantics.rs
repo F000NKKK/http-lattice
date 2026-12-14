@@ -44,7 +44,6 @@ pub fn valid_authority(value: &[u8]) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
-
 fn invalid(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, reason)
 }
@@ -137,7 +136,9 @@ mod tests {
         assert_eq!(authority(&headers).unwrap(), b"[::1]:443");
         assert!(!valid_authority(b"example.com:65536"));
         assert!(!valid_authority(b"user@example.com"));
-        headers.insert("Content-Length", b" 42\t".as_slice()).unwrap();
+        headers
+            .insert("Content-Length", b" 42\t".as_slice())
+            .unwrap();
         assert_eq!(content_length(&headers).unwrap(), Some(42));
         headers.insert("content-length", b"42".as_slice()).unwrap();
         assert!(content_length(&headers).is_err());
