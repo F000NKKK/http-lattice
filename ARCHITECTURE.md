@@ -88,6 +88,16 @@ incremental frame I/O as the client. The application owns TCP/TLS and
 the accepted stream; a caller deadline bounds preface, request, handler
 and response. No listener or multiplexed handler scheduler is provided.
 
+## HTTP/3 wire boundary
+
+`http-lattice-http3-wire` owns the HTTP/3 frame layout and initial peer
+SETTINGS. It depends only on the canonical QUIC model for the variable-length
+integer format; it does not depend on a QUIC connection, any platform or
+runtime. The main facade exposes this independent codec via `http3-wire`.
+The frame payload borrows the caller's storage, and receive limits are
+explicit. This profile is not a request engine: stream lifecycle, QPACK,
+authentication and the eventual DNS integration are separate work.
+
 ## Shared HTTP semantics
 
 All wire engines use http-lattice-model for authority validation, field

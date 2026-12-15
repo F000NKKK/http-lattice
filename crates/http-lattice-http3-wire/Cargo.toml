@@ -1,0 +1,11 @@
+[package]
+name = "http-lattice-http3-wire"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bounded, transport-independent HTTP/3 frames and peer settings."
+
+[dependencies]
+quic-lattice-model.workspace = true

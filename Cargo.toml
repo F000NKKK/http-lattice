@@ -17,3 +17,5 @@ http-lattice-platform = { path = "crates/http-lattice-platform", version = "0.1.
 http-lattice-http1 = { path = "crates/http-lattice-http1", version = "0.1.0", default-features = false }
 http-lattice-http2 = { path = "crates/http-lattice-http2", version = "0.1.0" }
 http-lattice-hpack = { path = "crates/http-lattice-hpack", version = "0.1.0" }
+http-lattice-http3-wire = { path = "crates/http-lattice-http3-wire", version = "0.1.0" }
+quic-lattice-model = { git = "https://github.com/F000NKKK/quic-lattice", rev = "7ffbe89eeb3e6978283ee4cdbed28a6ec133f952", version = "0.1.0", default-features = false }
