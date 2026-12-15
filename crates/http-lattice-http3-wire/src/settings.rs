@@ -4,6 +4,8 @@ use quic_lattice_model::VarInt;
 
 use crate::{FrameRef, SETTINGS_FRAME, WireError};
 
+pub(crate) const MAX_FIELD_SECTION_SIZE: u64 = 0x06;
+
 /// Supported peer settings from RFC 9114 §7.2.4 and RFC 9204 §5.
 /// Unknown setting IDs are not retained.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -47,7 +49,7 @@ impl Settings {
             match id {
                 0x01 => settings.qpack_max_table_capacity = value,
                 0x02..=0x05 => return Err(WireError::ReservedSetting(id)),
-                0x06 => settings.max_field_section_size = Some(value),
+                MAX_FIELD_SECTION_SIZE => settings.max_field_section_size = Some(value),
                 0x07 => settings.qpack_blocked_streams = value,
                 _ => {}
             }

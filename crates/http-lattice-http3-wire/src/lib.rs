@@ -6,11 +6,13 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+mod control;
 mod settings;
 
 use core::fmt;
 use quic_lattice_model::VarInt;
 
+pub use control::{ControlOpening, UnidirectionalType};
 pub use settings::{ControlSettings, Settings};
 
 /// SETTINGS frame type, on an HTTP/3 control stream.

@@ -94,6 +94,9 @@ and response. No listener or multiplexed handler scheduler is provided.
 SETTINGS. It depends only on the canonical QUIC model for the variable-length
 integer format; it does not depend on a QUIC connection, any platform or
 runtime. The main facade exposes this independent codec via `http3-wire`.
+Either endpoint can prepare its own control-stream opening before receiving
+anything from the peer. The opening leaves dynamic QPACK disabled; stream
+classification retains the unread payload for its eventual owner.
 The frame payload borrows the caller's storage, and receive limits are
 explicit. This profile is not a request engine: stream lifecycle, QPACK,
 authentication and the eventual DNS integration are separate work.
