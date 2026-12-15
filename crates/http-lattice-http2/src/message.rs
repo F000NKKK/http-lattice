@@ -2,7 +2,7 @@
 
 use http_lattice_model::{
     Header, Headers, Request, StatusCode,
-    semantics::{authority, trim_ows, validate_trailers},
+    semantics::{authority, valid_multiplexed_field, validate_trailers},
 };
 
 use crate::{
@@ -28,13 +28,6 @@ impl Scheme {
     }
 }
 
-pub(super) fn forbidden(name: &[u8]) -> bool {
-    matches!(
-        name,
-        b"connection" | b"proxy-connection" | b"keep-alive" | b"transfer-encoding" | b"upgrade"
-    )
-}
-
 pub(super) fn borrowed<'a>(name: &'a [u8], value: &'a [u8]) -> FieldRef<'a> {
     FieldRef {
         name,
@@ -57,11 +50,7 @@ pub(super) fn encode_request(
     for field in request.headers.iter() {
         let name = field.name().as_bytes();
         let value = field.value();
-        if forbidden(name)
-            || matches!(name, b"expect" | b"trailer")
-            || (name == b"te" && !value.eq_ignore_ascii_case(b"trailers"))
-            || value != trim_ows(value)
-        {
+        if !valid_multiplexed_field(name, value, true) || matches!(name, b"expect" | b"trailer") {
             return Err(SessionError::Message);
         }
     }
@@ -116,7 +105,7 @@ pub(super) fn decode_fields(
             continue;
         }
         regular = true;
-        if forbidden(&field.name) || field.name == b"te" || field.value != trim_ows(&field.value) {
+        if !valid_multiplexed_field(&field.name, &field.value, false) {
             return Err(SessionError::Message);
         }
         let name = String::from_utf8(field.name).map_err(|_| SessionError::Message)?;

@@ -14,6 +14,17 @@ pub fn trim_ows(value: &[u8]) -> &[u8] {
     }
 }
 
+/// Checks common HTTP/2 and HTTP/3 rules for a regular field, before syntax validation.
+/// Connection-specific fields and surrounding whitespace are forbidden. Only
+/// requests may carry TE, and only with the value "trailers".
+pub fn valid_multiplexed_field(name: &[u8], value: &[u8], request: bool) -> bool {
+    !matches!(
+        name,
+        b"connection" | b"proxy-connection" | b"keep-alive" | b"transfer-encoding" | b"upgrade"
+    ) && (name != b"te" || (request && value.eq_ignore_ascii_case(b"trailers")))
+        && value == trim_ows(value)
+}
+
 /// Validates the supported `host[:port]` or bracketed IPv6 authority subset.
 /// User information and empty authorities are not accepted.
 pub fn valid_authority(value: &[u8]) -> bool {

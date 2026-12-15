@@ -101,8 +101,12 @@ classification retains the unread payload for its eventual owner.
 The frame payload borrows the caller's storage, and receive limits are
 explicit. QPACK borrows the static table and raw literal bytes, preserves field
 order and never-index flags, and enforces separate encoded and decoded size
-budgets. HTTP field semantics, dynamic QPACK, stream lifecycle, authentication
-and DNS integration remain separate work.
+budgets. An incremental receiver on each request-stream direction validates
+field blocks, informational/final responses, DATA, trailers and FIN, reusing
+HTTP Model for method, status, target, authority and content-length checks.
+DATA borrows the frame payload. The driver owns unfinished bytes, deadlines
+and reset/close actions; dynamic QPACK, QUIC connection progress and DNS
+integration remain separate work.
 
 ## Shared HTTP semantics
 

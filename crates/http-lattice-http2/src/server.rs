@@ -2,12 +2,14 @@
 
 use http_lattice_model::{
     Header, Headers, Method, Request, RequestTarget, Response, Version,
-    semantics::{authority, content_length, fixed_response_length, trim_ows, valid_authority},
+    semantics::{
+        authority, content_length, fixed_response_length, valid_authority, valid_multiplexed_field,
+    },
 };
 
 use crate::{
     Config, Scheme, SessionError, hpack,
-    message::{borrowed, encode_bounded, forbidden},
+    message::{borrowed, encode_bounded},
 };
 
 /// A validated HTTP/2 request head pending an end-of-stream body.
@@ -103,10 +105,8 @@ impl ServerMessageCodec {
             }
 
             regular = true;
-            if forbidden(&field.name)
+            if !valid_multiplexed_field(&field.name, &field.value, true)
                 || matches!(field.name.as_slice(), b"expect" | b"trailer")
-                || (field.name == b"te" && !field.value.eq_ignore_ascii_case(b"trailers"))
-                || trim_ows(&field.value) != field.value
             {
                 return Err(SessionError::Message);
             }
@@ -179,10 +179,7 @@ impl ServerMessageCodec {
         }
         for field in response.headers.iter() {
             let name = field.name().as_bytes();
-            if forbidden(name)
-                || matches!(name, b"te" | b"trailer")
-                || trim_ows(field.value()) != field.value()
-            {
+            if !valid_multiplexed_field(name, field.value(), false) || name == b"trailer" {
                 return Err(SessionError::Message);
             }
         }
