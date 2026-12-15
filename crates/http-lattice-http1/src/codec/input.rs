@@ -123,12 +123,29 @@ impl<R: AsyncRead> Input<R> {
     ) -> io::Result<()> {
         loop {
             let rest = &self.bytes[self.consumed..];
-            if rest.len() > limit - out.len() {
+            let remaining = limit
+                .checked_sub(out.len())
+                .ok_or_else(|| invalid("HTTP body exceeds limit"))?;
+            if rest.len() > remaining {
                 return Err(invalid("HTTP body exceeds limit"));
             }
             out.extend_from_slice(rest);
             self.consumed = self.bytes.len();
-            if !self.fill().await? {
+
+            // Reuse spare capacity in the final body when the entire
+            // allowed append fits the limit. Otherwise use bounded input
+            // read-ahead, including the EOF check at the exact limit.
+            let spare = out.capacity() - out.len();
+            if spare != 0 && spare <= limit - out.len() {
+                let before = out.len();
+                let read = self.reader.read_append(out).await?;
+                if read > spare || out.len().checked_sub(before) != Some(read) {
+                    return Err(invalid("invalid HTTP transport read"));
+                }
+                if read == 0 {
+                    return Ok(());
+                }
+            } else if !self.fill().await? {
                 return Ok(());
             }
         }
@@ -196,6 +213,59 @@ mod tests {
         immediate(input.exact(3, &mut body)).unwrap();
         assert_eq!(body, b"abc");
         assert_eq!(immediate(input.line(16)).unwrap(), b"NEXT");
+    }
+
+    #[test]
+    fn close_body_reuses_final_allocation() {
+        let mut body = Vec::with_capacity(CHUNK);
+        let capacity = body.capacity();
+        let data = vec![42; capacity / 2];
+        let mut input = Input::new(Reader {
+            remaining: &data,
+            destination: None,
+        });
+        let ptr = body.as_ptr() as usize;
+        immediate(input.read_until_eof(capacity, &mut body)).unwrap();
+        assert_eq!(input.reader.destination, Some(ptr));
+        assert_eq!(body.as_ptr() as usize, ptr);
+        assert_eq!(body, data);
+        assert!(input.bytes.is_empty());
+    }
+
+    #[test]
+    fn close_body_checks_eof_at_exact_limit() {
+        for suffix in [b"".as_slice(), b"x".as_slice()] {
+            let mut body = Vec::with_capacity(3);
+            body.extend_from_slice(b"abc");
+            let mut input = Input::new(Reader {
+                remaining: suffix,
+                destination: None,
+            });
+            let result = immediate(input.read_until_eof(3, &mut body));
+            if suffix.is_empty() {
+                result.unwrap();
+            } else {
+                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+            }
+            assert_eq!(body, b"abc");
+        }
+    }
+
+    #[test]
+    fn close_body_keeps_buffered_prefix_and_reads_directly_afterward() {
+        let mut body = Vec::with_capacity(CHUNK);
+        let capacity = body.capacity();
+        let ptr = body.as_ptr() as usize;
+        let mut input = Input::new(Reader {
+            remaining: b"tail",
+            destination: None,
+        });
+        input.bytes.extend_from_slice(b"headbody");
+        input.consumed = 4;
+        immediate(input.read_until_eof(capacity, &mut body)).unwrap();
+        assert_eq!(body, b"bodytail");
+        assert_eq!(input.reader.destination, Some(ptr));
+        assert_eq!(body.as_ptr() as usize, ptr);
     }
 
     #[test]
