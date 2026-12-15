@@ -125,3 +125,28 @@ write/read scheduler reads when credit is exhausted; it is not a full
 duplex multiplexing scheduler and may time out against a peer that stops
 reading while writing. No automatic replay, pooling or h2c upgrade is
 provided. HTTPS requires a provider that verifies the peer and negotiates h2.
+
+## Executable workspace boundaries
+
+The six-crate graph is checked by [scripts/check_architecture.py](scripts/check_architecture.py).
+Model and HPACK have no dependencies. Platform uses Model and Async, with
+optional TCP/TLS adapters. HTTP/1 uses explicit TCP contracts; HTTP/2 retains
+its independent frame/model/HPACK foundation with optional Async and Platform
+for drivers. Client and server features in the HTTP/2 crate remain separate;
+the facade's http2-server profile deliberately extends its http2 profile.
+Native Async and Transport test edges remain Linux-specific. Facade defaults
+are empty; platform selectors weakly forward to optional engines. The checker
+validates declared edges, kinds, targets, optionality, internal package identity
+and requested/default feature contracts.
+
+The independent architecture workflow uses the Rust 1.100 workspace MSRV.
+Run from the root with Python 3 and Cargo:
+
+```sh
+python3 scripts/check_architecture.py --self-test
+python3 scripts/check_architecture.py
+```
+
+This complements, rather than replaces, existing resolved-runtime and
+protocol tests. It does not prove HTTP conformance, cancellation safety,
+transitive type identity or memory bounds at runtime.
