@@ -9,13 +9,13 @@ license = "MPL-2.0"
 repository = "https://github.com/F000NKKK/http-lattice"
 
 [workspace.dependencies]
-async-lattice = { git = "https://github.com/F000NKKK/async-lattice", rev = "622e66f6cd1ae957a2ad5fba9d0c50a7dac15315", version = "0.1.0", default-features = false }
-transport-lattice = { git = "https://github.com/F000NKKK/transport-lattice", rev = "6ebe680f7566695ed5ee7839dfbb7707b891673c", version = "0.1.0", default-features = false }
-tls-lattice = { git = "https://github.com/F000NKKK/tls-lattice", rev = "edf254e82f2b99dbd7b8d3d8b2897cbc18ec7165", version = "0.1.0", default-features = false }
+async-lattice = { version = "=0.2.0", default-features = false }
+transport-lattice = { git = "https://github.com/F000NKKK/transport-lattice", rev = "c10c42a918c3812cd0298cb15cbe053a8631e67b", version = "0.1.0", default-features = false }
+tls-lattice = { git = "https://github.com/F000NKKK/tls-lattice", rev = "6889518ad795277369b09ac62837d1efef535a79", version = "0.1.0", default-features = false }
 http-lattice-model = { path = "crates/http-lattice-model", version = "0.1.0" }
 http-lattice-platform = { path = "crates/http-lattice-platform", version = "0.1.0" }
 http-lattice-http1 = { path = "crates/http-lattice-http1", version = "0.1.0", default-features = false }
 http-lattice-http2 = { path = "crates/http-lattice-http2", version = "0.1.0" }
 http-lattice-hpack = { path = "crates/http-lattice-hpack", version = "0.1.0" }
 http-lattice-http3-wire = { path = "crates/http-lattice-http3-wire", version = "0.1.0" }
-quic-lattice-model = { git = "https://github.com/F000NKKK/quic-lattice", rev = "7ffbe89eeb3e6978283ee4cdbed28a6ec133f952", version = "0.1.0", default-features = false }
+quic-lattice-model = { git = "https://github.com/F000NKKK/quic-lattice", rev = "c0c3328aa5e39420097c9773e020613a2159eb86", version = "0.1.0", default-features = false }
