@@ -16,6 +16,7 @@ http1 = ["dep:http-lattice-http1"]
 http2 = ["dep:http-lattice-http2", "http-lattice-http2/client", "hpack"]
 http2-server = ["http2", "http-lattice-http2/server"]
 http3-wire = ["dep:http-lattice-http3-wire"]
+http3 = ["dep:http-lattice-http3", "http3-wire"]
 hpack = ["dep:http-lattice-hpack"]
 tls = ["http1", "http-lattice-http1/tls"]
 
@@ -26,3 +27,4 @@ http-lattice-http1 = { workspace = true, optional = true }
 http-lattice-http2 = { workspace = true, optional = true }
 http-lattice-hpack = { workspace = true, optional = true }
 http-lattice-http3-wire = { workspace = true, optional = true }
+http-lattice-http3 = { workspace = true, optional = true }

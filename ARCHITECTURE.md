@@ -20,7 +20,7 @@ The lower layers supply typed I/O and optional explicitly driven TLS
 sessions. The engine does not create background tasks or duplicate the
 runtime. A connection is dropped on cancellation or protocol failure.
 Keep protocol parsing separate from endpoint policy. General URI/URL
-types, the HTTP/3 request engine and streaming bodies are future work.
+types, a native QUIC provider and streaming bodies are future work.
 
 ## Sequential connection reuse
 
@@ -108,6 +108,26 @@ DATA borrows the frame payload. The driver owns unfinished bytes, deadlines
 and reset/close actions; dynamic QPACK, QUIC connection progress and DNS
 integration remain separate work.
 
+## One-shot HTTP/3 client
+
+The optional `http3` layer uses the existing QUIC endpoint and stream ports
+and implements the common `HttpClient` contract. The endpoint must
+authenticate the DNS name and select `h3` ALPN. The driver sends SETTINGS
+on a dedicated control stream and waits for peer SETTINGS before opening a
+bidirectional request. It currently requires the peer control stream first,
+does not negotiate dynamic QPACK or push, and does not provide a native
+QUIC endpoint. A caller supplies the endpoint and matching clock.
+
+One deadline covers connection, SETTINGS, short writes and response reads.
+Upload and response progress independently. The driver checks peer GOAWAY,
+keeps both critical control handles alive through connection close and
+never retries or reuses the connection. The request body is written as
+borrowed ranges; response bytes are collected into the shared Response
+buffer within the caller's limit. No implicit executor or task is started.
+The test transport exercises short writes, fragmented reads, cancellation
+and control interruption; the separate QUIC loopback fixture verifies the
+underlying wire path, not a native provider for this client.
+
 ## Shared HTTP semantics
 
 All wire engines use http-lattice-model for authority validation, field
@@ -155,7 +175,7 @@ provided. HTTPS requires a provider that verifies the peer and negotiates h2.
 
 ## Executable workspace boundaries
 
-The seven-crate graph is checked by [scripts/check_architecture.py](scripts/check_architecture.py).
+The eight-crate graph is checked by [scripts/check_architecture.py](scripts/check_architecture.py).
 Model has no dependencies. HPACK uses its compression primitives. Platform
 uses Model and Async, with
 optional TCP/TLS adapters. HTTP/1 uses explicit TCP contracts; HTTP/2 retains

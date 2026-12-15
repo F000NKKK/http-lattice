@@ -168,6 +168,16 @@ fn read_string<'a>(
 /// Appends a complete field section, using the static table and raw or fixed
 /// Huffman literals. On error no appended bytes remain in `out`.
 pub fn encode(out: &mut Vec<u8>, fields: &[Field<'_>], limits: Limits) -> Result<(), Error> {
+    encode_fields(out, fields.iter(), limits)
+}
+
+/// Appends a complete field section from borrowed field lines in wire order.
+/// On error no appended bytes remain in `out`.
+pub fn encode_fields<'a>(
+    out: &mut Vec<u8>,
+    fields: impl IntoIterator<Item = &'a Field<'a>>,
+    limits: Limits,
+) -> Result<(), Error> {
     let start = out.len();
     let result = encode_section(out, fields, limits);
     if result.is_err() {
@@ -176,7 +186,11 @@ pub fn encode(out: &mut Vec<u8>, fields: &[Field<'_>], limits: Limits) -> Result
     result
 }
 
-fn encode_section(out: &mut Vec<u8>, fields: &[Field<'_>], limits: Limits) -> Result<(), Error> {
+fn encode_section<'a>(
+    out: &mut Vec<u8>,
+    fields: impl IntoIterator<Item = &'a Field<'a>>,
+    limits: Limits,
+) -> Result<(), Error> {
     let mut remaining = limits.encoded;
     let mut decoded = limits.decoded;
     charge(&mut remaining, 2)?;

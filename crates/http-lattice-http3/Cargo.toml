@@ -1,0 +1,16 @@
+[package]
+name = "http-lattice-http3"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bounded one-shot HTTP/3 client over explicit QUIC provider ports."
+
+[dependencies]
+async-lattice.workspace = true
+http-lattice-model.workspace = true
+http-lattice-platform.workspace = true
+http-lattice-http3-wire.workspace = true
+quic-lattice-model.workspace = true
+quic-lattice-platform.workspace = true

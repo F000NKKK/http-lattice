@@ -14,6 +14,8 @@ PLATFORM = FACADE + "-platform"
 HTTP1 = FACADE + "-http1"
 HTTP2 = FACADE + "-http2"
 HTTP3_WIRE = FACADE + "-http3-wire"
+HTTP3 = FACADE + "-http3"
+QUIC_PLATFORM = "quic-lattice-platform"
 QUIC_MODEL = "quic-lattice-model"
 HPACK = FACADE + "-hpack"
 ASYNC = "async-lattice"
@@ -32,15 +34,18 @@ POLICY = {
     MODEL: set(),
     HPACK: {edge(MODEL)},
     HTTP3_WIRE: {edge(QUIC_MODEL), edge(MODEL)},
+    HTTP3: {edge(ASYNC), edge(MODEL), edge(PLATFORM), edge(HTTP3_WIRE),
+            edge(QUIC_MODEL), edge(QUIC_PLATFORM)},
     PLATFORM: {edge(ASYNC), edge(MODEL), edge(TRANSPORT, optional=True),
                edge(TLS, optional=True)},
     HTTP1: {edge(ASYNC), edge(MODEL), edge(PLATFORM)} | TEST_EDGES,
     HTTP2: {edge(ASYNC, optional=True), edge(PLATFORM, optional=True),
             edge(HPACK), edge(MODEL)} | TEST_EDGES,
     FACADE: {edge(MODEL), edge(PLATFORM),
-             *(edge(name, optional=True) for name in (HTTP1, HTTP2, HTTP3_WIRE, HPACK))},
+             *(edge(name, optional=True) for name in (HTTP1, HTTP2, HTTP3_WIRE, HTTP3, HPACK))},
 }
 FEATURES = {
+    HTTP3: {},
     PLATFORM: {"tcp": {f"dep:{TRANSPORT}"}, "tls": {"tcp", f"dep:{TLS}"},
                **{os: {f"{ASYNC}/{os}", f"{TRANSPORT}?/{os}", f"{TLS}?/{os}"}
                   for os in PLATFORMS}},
@@ -51,6 +56,7 @@ FEATURES = {
     FACADE: {"http1": {f"dep:{HTTP1}"}, "http2": {f"dep:{HTTP2}", f"{HTTP2}/client", "hpack"},
              "http2-server": {"http2", f"{HTTP2}/server"}, "hpack": {f"dep:{HPACK}"},
              "http3-wire": {f"dep:{HTTP3_WIRE}"},
+             "http3": {f"dep:{HTTP3}", "http3-wire"},
              "tls": {"http1", f"{HTTP1}/tls"},
              **{os: {f"{PLATFORM}/{os}", f"{HTTP1}?/{os}", f"{HTTP2}?/{os}"}
                 for os in PLATFORMS}},
@@ -62,6 +68,7 @@ DEP_FEATURES = {
 }
 NO_DEFAULTS = {
     (HTTP3_WIRE, edge(QUIC_MODEL)),
+    (HTTP3, edge(ASYNC)), (HTTP3, edge(QUIC_MODEL)), (HTTP3, edge(QUIC_PLATFORM)),
     (PLATFORM, edge(ASYNC)), (PLATFORM, edge(TRANSPORT, optional=True)),
     (PLATFORM, edge(TLS, optional=True)), (HTTP1, edge(ASYNC)),
     (HTTP2, edge(ASYNC, optional=True)), (FACADE, edge(HTTP1, optional=True)),
@@ -203,6 +210,10 @@ class BoundaryTests(unittest.TestCase):
             "name": ASYNC, "kind": None, "optional": False, "target": None,
         })
         self.assertTrue(any("forbidden" in e for e in violations(self.data)))
+
+    def test_http3_wire_does_not_expose_the_quic_client(self):
+        self.package(FACADE)["features"]["http3-wire"].append(f"dep:{HTTP3}")
+        self.assertTrue(any("http3-wire" in e for e in violations(self.data)))
 
     def test_http3_wire_is_portable_and_opt_in(self):
         self.package(HTTP3_WIRE)["dependencies"].append({

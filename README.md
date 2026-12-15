@@ -53,6 +53,7 @@ Hyper, the `http` or `bytes` crates, Tokio or async-io.
 | `http2` | One request per connection, binary frames, bounded HPACK including Huffman. HTTP/2 prior knowledge or a TLS provider that enforces ALPN. |
 | `http2-server` | One exchange on an accepted stream, with one absolute deadline. |
 | `http3-wire` | Portable HTTP/3 frame headers, borrowed payload views, initial SETTINGS, static QPACK and request-stream message decoding. No HTTP/3 transport driver or QUIC connection. |
+| `http3` | One-shot asynchronous HTTP/3 client over an explicit QUIC provider. Requires peer control stream first; static QPACK only. No native endpoint or retry. |
 | `hpack` | HPACK codec without a transport or HTTP client. |
 | `tls` | TLS provider integration via TLS Lattice. Applications supply the provider and trust policy. |
 
