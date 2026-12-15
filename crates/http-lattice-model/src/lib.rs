@@ -4,6 +4,7 @@
 
 use std::io;
 
+pub mod compression;
 mod headers;
 pub mod semantics;
 pub use headers::{Header, Headers};

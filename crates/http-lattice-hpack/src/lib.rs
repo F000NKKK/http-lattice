@@ -6,7 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod huffman;
-mod integer;
+use http_lattice_model::compression::{Error as CompressionError, integer};
 mod static_table;
 
 use std::{borrow::Cow, collections::VecDeque, fmt};
@@ -39,6 +39,17 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+impl From<CompressionError> for Error {
+    fn from(error: CompressionError) -> Self {
+        match error {
+            CompressionError::Truncated => Self::Truncated,
+            CompressionError::IntegerOverflow => Self::IntegerOverflow,
+            CompressionError::Limit => Self::Limit,
+            CompressionError::InvalidHuffman => Self::InvalidHuffman,
+        }
+    }
+}
 
 /// One decoded field. HTTP/2 pseudo-header and semantic validation belongs
 /// to the connection layer, not the compression table.

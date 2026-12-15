@@ -2,11 +2,13 @@
 //!
 //! Frame payloads borrow the input. The caller retains stream bytes until a
 //! complete frame arrives and applies its own size limit. This crate does not
-//! implement QUIC stream lifecycle, QPACK or HTTP requests.
+//! implement QUIC stream lifecycle, dynamic QPACK or HTTP requests.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
 mod control;
+pub mod qpack;
+mod qpack_table;
 mod settings;
 
 use core::fmt;
@@ -14,6 +16,9 @@ use quic_lattice_model::VarInt;
 
 pub use control::{ControlOpening, UnidirectionalType};
 pub use settings::{ControlSettings, Settings};
+
+/// HEADERS frame type, carrying a compressed QPACK field section.
+pub const HEADERS_FRAME: u64 = 1;
 
 /// SETTINGS frame type, on an HTTP/3 control stream.
 pub const SETTINGS_FRAME: u64 = 4;

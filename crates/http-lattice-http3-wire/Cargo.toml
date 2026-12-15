@@ -5,7 +5,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Bounded, transport-independent HTTP/3 frames and peer settings."
+description = "Bounded, transport-independent HTTP/3 frames, settings and QPACK."
 
 [dependencies]
 quic-lattice-model.workspace = true
+http-lattice-model.workspace = true

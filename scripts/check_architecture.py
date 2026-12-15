@@ -30,8 +30,8 @@ def edge(name, cfg=None, optional=False, kind="normal"):
 TEST_EDGES = {edge(name, TARGET, kind="dev") for name in (ASYNC, TRANSPORT)}
 POLICY = {
     MODEL: set(),
-    HPACK: set(),
-    HTTP3_WIRE: {edge(QUIC_MODEL)},
+    HPACK: {edge(MODEL)},
+    HTTP3_WIRE: {edge(QUIC_MODEL), edge(MODEL)},
     PLATFORM: {edge(ASYNC), edge(MODEL), edge(TRANSPORT, optional=True),
                edge(TLS, optional=True)},
     HTTP1: {edge(ASYNC), edge(MODEL), edge(PLATFORM)} | TEST_EDGES,

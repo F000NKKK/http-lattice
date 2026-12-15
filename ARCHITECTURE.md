@@ -20,7 +20,7 @@ The lower layers supply typed I/O and optional explicitly driven TLS
 sessions. The engine does not create background tasks or duplicate the
 runtime. A connection is dropped on cancellation or protocol failure.
 Keep protocol parsing separate from endpoint policy. General URI/URL
-types, HTTP/3, QPACK and streaming bodies are future work.
+types, the HTTP/3 request engine and streaming bodies are future work.
 
 ## Sequential connection reuse
 
@@ -91,15 +91,18 @@ and response. No listener or multiplexed handler scheduler is provided.
 ## HTTP/3 wire boundary
 
 `http-lattice-http3-wire` owns the HTTP/3 frame layout and initial peer
-SETTINGS. It depends only on the canonical QUIC model for the variable-length
-integer format; it does not depend on a QUIC connection, any platform or
+SETTINGS, plus zero-capacity QPACK field sections. It depends on the QUIC
+model for frame integers and the HTTP model for the shared prefixed integer
+and fixed Huffman primitives. It requires no QUIC connection, platform or
 runtime. The main facade exposes this independent codec via `http3-wire`.
 Either endpoint can prepare its own control-stream opening before receiving
 anything from the peer. The opening leaves dynamic QPACK disabled; stream
 classification retains the unread payload for its eventual owner.
 The frame payload borrows the caller's storage, and receive limits are
-explicit. This profile is not a request engine: stream lifecycle, QPACK,
-authentication and the eventual DNS integration are separate work.
+explicit. QPACK borrows the static table and raw literal bytes, preserves field
+order and never-index flags, and enforces separate encoded and decoded size
+budgets. HTTP field semantics, dynamic QPACK, stream lifecycle, authentication
+and DNS integration remain separate work.
 
 ## Shared HTTP semantics
 
@@ -148,8 +151,9 @@ provided. HTTPS requires a provider that verifies the peer and negotiates h2.
 
 ## Executable workspace boundaries
 
-The six-crate graph is checked by [scripts/check_architecture.py](scripts/check_architecture.py).
-Model and HPACK have no dependencies. Platform uses Model and Async, with
+The seven-crate graph is checked by [scripts/check_architecture.py](scripts/check_architecture.py).
+Model has no dependencies. HPACK uses its compression primitives. Platform
+uses Model and Async, with
 optional TCP/TLS adapters. HTTP/1 uses explicit TCP contracts; HTTP/2 retains
 its independent frame/model/HPACK foundation with optional Async and Platform
 for drivers. Client and server features in the HTTP/2 crate remain separate;
