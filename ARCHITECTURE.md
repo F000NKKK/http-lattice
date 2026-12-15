@@ -45,6 +45,13 @@ cancelled write. The codec does not own listeners, TLS or routing and
 does not spawn tasks. Streaming application bodies, upgrades and interim
 server responses are outside this subset.
 
+For close-delimited HTTP/1 bodies, the reader appends directly to existing
+spare capacity in the final body when that capacity fits the remaining body
+limit. Otherwise it retains bounded read-ahead; at the exact limit it still
+checks for EOF and rejects surplus bytes. Buffered prefix bytes are copied
+into the existing contiguous public body representation. This is a conditional
+copy avoidance, not a fully zero-copy receive path.
+
 ## HTTP/2 foundation
 
 The HTTP/2 crate owns borrowed binary frame views, frame header encoding,
