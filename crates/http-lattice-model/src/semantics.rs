@@ -14,7 +14,7 @@ pub fn trim_ows(value: &[u8]) -> &[u8] {
     }
 }
 
-/// Validates the supported host[:port] or bracketed IPv6 authority subset.
+/// Validates the supported `host[:port]` or bracketed IPv6 authority subset.
 /// User information and empty authorities are not accepted.
 pub fn valid_authority(value: &[u8]) -> bool {
     let Ok(value) = std::str::from_utf8(value) else {
