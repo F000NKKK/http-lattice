@@ -94,6 +94,11 @@ impl ServerConnection {
         ))
     }
 
+    #[cfg(feature = "server")]
+    pub(super) fn idle(&self) -> bool {
+        self.active.is_none()
+    }
+
     /// Processes one complete frame.
     pub fn observe(&mut self, frame: Frame<'_>) -> Result<ServerEffects, SessionError> {
         if self.failed {

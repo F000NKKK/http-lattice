@@ -51,7 +51,7 @@ Hyper, the `http` or `bytes` crates, Tokio or async-io.
 | --- | --- |
 | `http1` | Origin-form client, bounded framing, fixed/chunked/close-delimited responses, optional exclusive pooling for one authority. The server-side reader preserves ordered pipelined input and reads fixed or chunked requests. |
 | `http2` | One request per connection, binary frames, bounded HPACK including Huffman. HTTP/2 prior knowledge or a TLS provider that enforces ALPN. |
-| `http2-server` | One exchange on an accepted stream, with one absolute deadline. |
+| `http2-server` | One exchange or an explicitly bounded sequential series on an accepted connection, with one absolute deadline. |
 | `http3-wire` | Portable HTTP/3 frame headers, borrowed payload views, initial SETTINGS, static QPACK and request-stream message decoding. No HTTP/3 transport driver or QUIC connection. |
 | `http3` | One-shot asynchronous HTTP/3 client over an explicit QUIC provider. Requires peer control stream first; static QPACK only. No native endpoint or retry. |
 | `hpack` | HPACK codec without a transport or HTTP client. |

@@ -222,4 +222,4 @@ pub use connection::{ServerConnection, ServerEffects};
 #[cfg(feature = "server")]
 mod driver;
 #[cfg(feature = "server")]
-pub use driver::{ServeOptions, serve_one_until};
+pub use driver::{ServeOptions, serve_one_until, serve_sequential_until};

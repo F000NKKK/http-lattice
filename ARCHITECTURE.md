@@ -61,7 +61,8 @@ entry eviction and never-indexed fields (RFC 7541). Decoding failures poison
 the compression context. Huffman strings use a fixed compile-time decode tree with bounded output,
 strict EOS and padding checks. Encoding selects Huffman only when shorter.
 No external HTTP or compression implementation is used. The existing
-connection drivers combine these primitives for one request per connection.
+connection drivers combine these primitives for one request per connection
+on the client and a bounded sequential session on the server.
 
 The client-side SETTINGS state validates the initial server frame, tracks
 outstanding acknowledgements and applies outbound peer limits. SendWindows
@@ -83,10 +84,12 @@ It verifies the transport scheme, origin target, authority/Host consistency
 and body length, and encodes bounded final response headers. HTTP/2
 connection state still owns stream admission, continuation sequencing and
 flow control. The sequential server connection reuses endpoint SETTINGS,
-continuation tracking and flow windows. Its one-shot driver uses the same
-incremental frame I/O as the client. The application owns TCP/TLS and
-the accepted stream; a caller deadline bounds preface, request, handler
-and response. No listener or multiplexed handler scheduler is provided.
+continuation tracking and flow windows. The server driver preserves input
+and protocol state across a caller-bounded number of sequential requests.
+It distinguishes clean EOF after a reply from an incomplete frame or
+request. The one-request driver remains available. The application owns
+TCP/TLS; one absolute deadline bounds the entire accepted connection.
+No listener or multiplexed handler scheduler is provided.
 
 ## HTTP/3 wire boundary
 

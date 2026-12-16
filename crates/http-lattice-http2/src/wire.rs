@@ -41,7 +41,7 @@ impl<R: AsyncRead> Input<R> {
         }
     }
 
-    async fn fill(&mut self, clock: &impl Clock, deadline: Instant) -> io::Result<()> {
+    async fn fill(&mut self, clock: &impl Clock, deadline: Instant) -> io::Result<bool> {
         if self.consumed != 0 {
             self.bytes.drain(..self.consumed);
             self.consumed = 0;
@@ -57,10 +57,7 @@ impl<R: AsyncRead> Input<R> {
         if self.bytes.len().checked_sub(before) != Some(count) {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        if count == 0 {
-            return Err(io::ErrorKind::UnexpectedEof.into());
-        }
-        Ok(())
+        Ok(count != 0)
     }
 
     #[cfg(feature = "server")]
@@ -71,7 +68,9 @@ impl<R: AsyncRead> Input<R> {
     ) -> io::Result<&[u8]> {
         use crate::CLIENT_PREFACE;
         while self.bytes.len() < CLIENT_PREFACE.len() {
-            self.fill(clock, deadline).await?;
+            if !self.fill(clock, deadline).await? {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
         }
         check_deadline(clock, deadline)?;
         self.consumed = CLIENT_PREFACE.len();
@@ -82,8 +81,19 @@ impl<R: AsyncRead> Input<R> {
         &mut self,
         clock: &impl Clock,
         deadline: Instant,
-        mut observe: impl FnMut(Frame<'_>) -> Result<T, SessionError>,
+        observe: impl FnMut(Frame<'_>) -> Result<T, SessionError>,
     ) -> io::Result<T> {
+        self.next_or_eof(clock, deadline, observe)
+            .await?
+            .ok_or_else(|| io::ErrorKind::UnexpectedEof.into())
+    }
+
+    pub(super) async fn next_or_eof<T>(
+        &mut self,
+        clock: &impl Clock,
+        deadline: Instant,
+        mut observe: impl FnMut(Frame<'_>) -> Result<T, SessionError>,
+    ) -> io::Result<Option<T>> {
         loop {
             check_deadline(clock, deadline)?;
             let remaining = &self.bytes[self.consumed..];
@@ -92,9 +102,15 @@ impl<R: AsyncRead> Input<R> {
             {
                 let result = observe(frame).map_err(invalid_session)?;
                 self.consumed += remaining.len() - suffix.len();
-                return Ok(result);
+                return Ok(Some(result));
             }
-            self.fill(clock, deadline).await?;
+            if !self.fill(clock, deadline).await? {
+                return if self.bytes.is_empty() {
+                    Ok(None)
+                } else {
+                    Err(io::ErrorKind::UnexpectedEof.into())
+                };
+            }
         }
     }
 }
