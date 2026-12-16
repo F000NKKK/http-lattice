@@ -21,15 +21,19 @@ HPACK = FACADE + "-hpack"
 ASYNC = "async-lattice"
 TLS = "tls-lattice"
 TRANSPORT = "transport-lattice"
-TARGET = 'cfg(target_os = "linux")'
 PLATFORMS = ("linux", "windows", "macos")
+LINUX = 'cfg(target_os = "linux")'
+NATIVE = "cfg(any(" + ", ".join(f'target_os = "{os}"' for os in PLATFORMS) + "))"
 
 
 def edge(name, cfg=None, optional=False, kind="normal"):
     return name, cfg, optional, kind
 
 
-TEST_EDGES = {edge(name, TARGET, kind="dev") for name in (ASYNC, TRANSPORT)}
+TEST_EDGES = {
+    codec: {edge(name, target, kind="dev") for name in (ASYNC, TRANSPORT)}
+    for codec, target in ((HTTP1, LINUX), (HTTP2, NATIVE))
+}
 POLICY = {
     MODEL: set(),
     HPACK: {edge(MODEL)},
@@ -38,9 +42,9 @@ POLICY = {
             edge(QUIC_MODEL), edge(QUIC_PLATFORM)},
     PLATFORM: {edge(ASYNC), edge(MODEL), edge(TRANSPORT, optional=True),
                edge(TLS, optional=True)},
-    HTTP1: {edge(ASYNC), edge(MODEL), edge(PLATFORM)} | TEST_EDGES,
+    HTTP1: {edge(ASYNC), edge(MODEL), edge(PLATFORM)} | TEST_EDGES[HTTP1],
     HTTP2: {edge(ASYNC, optional=True), edge(PLATFORM, optional=True),
-            edge(HPACK), edge(MODEL)} | TEST_EDGES,
+            edge(HPACK), edge(MODEL)} | TEST_EDGES[HTTP2],
     FACADE: {edge(MODEL), edge(PLATFORM),
              *(edge(name, optional=True) for name in (HTTP1, HTTP2, HTTP3_WIRE, HTTP3, HPACK))},
 }
@@ -64,7 +68,7 @@ FEATURES = {
 DEP_FEATURES = {
     (HTTP1, edge(PLATFORM)): {"tcp"},
     (HTTP2, edge(PLATFORM, optional=True)): {"tcp"},
-    **{(codec, key): {"native"} for codec in (HTTP1, HTTP2) for key in TEST_EDGES},
+    **{(codec, key): {"native"} for codec, edges in TEST_EDGES.items() for key in edges},
 }
 NO_DEFAULTS = {
     (HTTP3_WIRE, edge(QUIC_MODEL)),
@@ -72,7 +76,7 @@ NO_DEFAULTS = {
     (PLATFORM, edge(ASYNC)), (PLATFORM, edge(TRANSPORT, optional=True)),
     (PLATFORM, edge(TLS, optional=True)), (HTTP1, edge(ASYNC)),
     (HTTP2, edge(ASYNC, optional=True)), (FACADE, edge(HTTP1, optional=True)),
-    *((codec, key) for codec in (HTTP1, HTTP2) for key in TEST_EDGES),
+    *((codec, key) for codec, edges in TEST_EDGES.items() for key in edges),
 }
 
 
@@ -251,8 +255,12 @@ class BoundaryTests(unittest.TestCase):
         self.assertTrue(any("default feature policy" in e for e in violations(self.data)))
 
     def test_transport_native_test_only(self):
-        self.dependency(HTTP1, TRANSPORT)["kind"] = None
-        self.assertTrue(any("forbidden" in e for e in violations(self.data)))
+        for codec in TEST_EDGES:
+            for field in ("kind", "target"):
+                with self.subTest(codec=codec, field=field):
+                    self.data = fixture()
+                    self.dependency(codec, TRANSPORT)[field] = None
+                    self.assertTrue(any("forbidden" in e for e in violations(self.data)))
 
 
 

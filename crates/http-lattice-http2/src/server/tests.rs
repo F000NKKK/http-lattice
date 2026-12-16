@@ -241,7 +241,11 @@ fn server_connection_carries_two_sequential_requests_through_client_state() {
     }
 }
 
-#[cfg(all(feature = "server", feature = "client", target_os = "linux"))]
+#[cfg(all(
+    feature = "server",
+    feature = "client",
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
+))]
 #[test]
 fn server_driver_answers_a_request_over_native_tcp() {
     for size in [4, 80_000] {
@@ -249,7 +253,11 @@ fn server_driver_answers_a_request_over_native_tcp() {
     }
 }
 
-#[cfg(all(feature = "server", feature = "client", target_os = "linux"))]
+#[cfg(all(
+    feature = "server",
+    feature = "client",
+    any(target_os = "linux", target_os = "windows", target_os = "macos")
+))]
 fn native_exchange(size: usize) {
     use crate::Http2Client;
     use async_lattice::{join, native::Runtime};
@@ -521,7 +529,7 @@ mod sequential_driver {
         assert_eq!(answered, 1);
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
     #[test]
     fn sequential_driver_reuses_one_native_tcp_connection() {
         use async_lattice::{io::write_all, join, native::Runtime};

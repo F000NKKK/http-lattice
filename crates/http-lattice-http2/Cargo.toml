@@ -21,6 +21,6 @@ http-lattice-platform = { workspace = true, optional = true, features = ["tcp"] 
 http-lattice-hpack.workspace = true
 http-lattice-model.workspace = true
 
-[target.'cfg(target_os = "linux")'.dev-dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))'.dev-dependencies]
 async-lattice = { workspace = true, features = ["native"] }
 transport-lattice = { workspace = true, features = ["native"] }
