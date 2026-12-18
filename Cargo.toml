@@ -9,15 +9,15 @@ license = "MPL-2.0"
 repository = "https://github.com/F000NKKK/http-lattice"
 
 [workspace.dependencies]
-async-lattice = { version = "=0.3.0", default-features = false }
-transport-lattice = { git = "https://github.com/F000NKKK/transport-lattice", rev = "9f7dd27d88ce9759a41b404e948e40af5ee4ac53", version = "0.1.0", default-features = false }
-tls-lattice = { git = "https://github.com/F000NKKK/tls-lattice", rev = "e5b8196f16c2064d12b3f577800adb479bb69e09", version = "0.1.0", default-features = false }
+async-lattice = { version = "=0.5.0", default-features = false }
+transport-lattice = { git = "https://github.com/F000NKKK/transport-lattice", rev = "9f815ce5440b2e5ea8bca7b3f0b71bd38eb79793", version = "0.1.0", default-features = false }
+tls-lattice = { git = "https://github.com/F000NKKK/tls-lattice", rev = "2e8b579b2d6a21944c727c9ddfea5153d12d70f5", version = "0.1.0", default-features = false }
 http-lattice-model = { path = "crates/http-lattice-model", version = "0.1.0" }
 http-lattice-platform = { path = "crates/http-lattice-platform", version = "0.1.0" }
 http-lattice-http1 = { path = "crates/http-lattice-http1", version = "0.1.0", default-features = false }
 http-lattice-http2 = { path = "crates/http-lattice-http2", version = "0.1.0" }
 http-lattice-hpack = { path = "crates/http-lattice-hpack", version = "0.1.0" }
 http-lattice-http3-wire = { path = "crates/http-lattice-http3-wire", version = "0.1.0" }
-quic-lattice-model = { git = "https://github.com/F000NKKK/quic-lattice", rev = "f61531c52aec556bd45fc9009faade620ba0c5d2", version = "0.1.0", default-features = false }
+quic-lattice-model = { git = "https://github.com/F000NKKK/quic-lattice", rev = "01c276c8e3ec40ab607af37a6397d97687757597", version = "0.1.0", default-features = false }
 http-lattice-http3 = { path = "crates/http-lattice-http3", version = "0.1.0" }
-quic-lattice-platform = { git = "https://github.com/F000NKKK/quic-lattice", rev = "f61531c52aec556bd45fc9009faade620ba0c5d2", version = "0.1.0", default-features = false }
+quic-lattice-platform = { git = "https://github.com/F000NKKK/quic-lattice", rev = "01c276c8e3ec40ab607af37a6397d97687757597", version = "0.1.0", default-features = false }

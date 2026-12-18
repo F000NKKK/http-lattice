@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use async_lattice::runtime::timer::{Clock, TimeoutResult, timeout_at};
+use async_lattice::runtime::timer::{Clock, TimeoutError, timeout_at};
 use http_lattice_model::{Request, Response};
 use http_lattice_platform::{HttpClient, StreamProvider};
 
@@ -125,8 +125,8 @@ impl<P: StreamProvider, C: Clock> HttpClient for Http1Client<P, C> {
         )
         .await
         {
-            TimeoutResult::Value(result) => result,
-            TimeoutResult::Elapsed => Err(io::ErrorKind::TimedOut.into()),
+            Ok(result) => result,
+            Err(TimeoutError::Elapsed) => Err(io::ErrorKind::TimedOut.into()),
         }
     }
 }

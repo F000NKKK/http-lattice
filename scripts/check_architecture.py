@@ -26,6 +26,47 @@ LINUX = 'cfg(target_os = "linux")'
 NATIVE = "cfg(any(" + ", ".join(f'target_os = "{os}"' for os in PLATFORMS) + "))"
 
 
+REGISTRY_SOURCE = "registry+https://github.com/rust-lang/crates.io-index"
+FOUNDATIONS = {"async-lattice": "0.5.0", "mem-materia": "0.5.0", "cap-potentia": "0.1.0"}
+REQUIRED_FOUNDATIONS = {"async-lattice", "async-lattice-core", "mem-materia-core",
+                        "cap-potentia-core"}
+
+
+def foundation_version(name):
+    for family, version in FOUNDATIONS.items():
+        if name == family or name.startswith(family + "-"):
+            return version
+    return None
+
+
+def resolved_violations(metadata):
+    """Reject multiple, obsolete or non-registry foundation identities."""
+    errors = []
+    by_name = {}
+    for package in metadata["packages"]:
+        name = package["name"]
+        expected = foundation_version(name)
+        if expected is None:
+            continue
+        by_name.setdefault(name, []).append(package)
+        if package["version"] != expected or package["source"] != REGISTRY_SOURCE:
+            errors.append(f"{name}: expected registry {expected}, got {package['id']}")
+    for name in sorted(REQUIRED_FOUNDATIONS - by_name.keys()):
+        errors.append(f"{name}: missing resolved foundation")
+    for name, packages in sorted(by_name.items()):
+        if len(packages) != 1:
+            errors.append(f"{name}: multiple resolved identities")
+    return errors
+
+
+def resolved_fixture():
+    return {"packages": [
+        {"name": name, "version": foundation_version(name), "source": REGISTRY_SOURCE,
+         "id": name + "@" + foundation_version(name)}
+        for name in sorted(REQUIRED_FOUNDATIONS)
+    ]}
+
+
 def edge(name, cfg=None, optional=False, kind="normal"):
     return name, cfg, optional, kind
 
@@ -112,6 +153,13 @@ def violations(metadata):
                     actual = dep.get("path")
                     if actual is None or Path(actual).resolve() != expected.resolve():
                         errors.append(f"{name}: {other} must refer to its workspace member")
+            version = foundation_version(other)
+            if version is not None:
+                if (dep.get("source") != REGISTRY_SOURCE
+                        or dep.get("req") != f"={version}"
+                        or dep.get("path") is not None
+                        or dep.get("registry") is not None):
+                    errors.append(f"{name}: {other} must use exact crates.io {version}")
             expected = DEP_FEATURES.get((name, key), set())
             if set(dep["features"]) != expected:
                 errors.append(f"{name}: unexpected feature requests on {other}")
@@ -138,7 +186,10 @@ def fixture():
                 {"name": dep, "kind": None if kind == "normal" else kind, "optional": opt, "target": cfg,
                  "features": sorted(DEP_FEATURES.get((name, edge(dep, cfg, opt, kind)), set())),
                  "uses_default_features": (name, edge(dep, cfg, opt, kind)) not in NO_DEFAULTS,
-                 "path": str(ROOT / "crates" / dep) if dep in POLICY else None}
+                 "path": str(ROOT / "crates" / dep) if dep in POLICY else None,
+                 "source": REGISTRY_SOURCE if foundation_version(dep) else None,
+                 "req": f"={foundation_version(dep)}" if foundation_version(dep) else "*",
+                 "registry": None}
                 for dep, cfg, opt, kind in sorted(edges, key=repr)
             ],
             "features": {key: sorted(value)
@@ -254,6 +305,31 @@ class BoundaryTests(unittest.TestCase):
         self.dependency(FACADE, HTTP1)["uses_default_features"] = True
         self.assertTrue(any("default feature policy" in e for e in violations(self.data)))
 
+    def test_foundation_registry_release(self):
+        for source, req in ((None, "=0.5.0"), (REGISTRY_SOURCE, "=0.3.0"),
+                            (REGISTRY_SOURCE, "^0.5.0")):
+            with self.subTest(source=source, req=req):
+                self.data = fixture()
+                dep = self.dependency(PLATFORM, ASYNC)
+                dep.update(source=source, req=req)
+                self.assertTrue(any("exact crates.io" in e for e in violations(self.data)))
+
+    def test_resolved_foundations(self):
+        self.assertEqual(resolved_violations(resolved_fixture()), [])
+        for field, value in (("version", "0.3.0"), ("source", None)):
+            with self.subTest(field=field):
+                data = resolved_fixture()
+                package = next(p for p in data["packages"] if p["name"] == "cap-potentia-core")
+                package[field] = value
+                self.assertTrue(resolved_violations(data))
+
+    def test_resolved_duplicate_and_missing_foundation(self):
+        data = resolved_fixture()
+        data["packages"].append(dict(data["packages"][0]))
+        self.assertTrue(any("multiple resolved identities" in e for e in resolved_violations(data)))
+        data["packages"].clear()
+        self.assertTrue(any("missing resolved foundation" in e for e in resolved_violations(data)))
+
     def test_transport_native_test_only(self):
         for codec in TEST_EDGES:
             for field in ("kind", "target"):
@@ -267,19 +343,24 @@ class BoundaryTests(unittest.TestCase):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--resolved", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         suite = unittest.defaultTestLoader.loadTestsFromTestCase(BoundaryTests)
         return 0 if unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful() else 1
+    flags = ["--all-features"] if args.resolved else ["--no-deps"]
     metadata = json.loads(subprocess.check_output(
-        ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+        ["cargo", "metadata", "--format-version", "1", *flags],
         cwd=ROOT, text=True,
     ))
-    errors = violations(metadata)
+    errors = resolved_violations(metadata) if args.resolved else violations(metadata)
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1
-    print(f"Architecture boundaries verified for {len(POLICY)} workspace crates.")
+    if args.resolved:
+        print("Resolved Async, Materia and Cap Potentia identities verified.")
+    else:
+        print(f"Architecture boundaries verified for {len(POLICY)} workspace crates.")
     return 0
 
 

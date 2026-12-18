@@ -16,7 +16,7 @@ use async_lattice::{
     io::{AsyncRead, write_all},
     runtime::{
         race::{Either, race},
-        timer::{Clock, TimeoutResult, timeout_at},
+        timer::{Clock, TimeoutError, timeout_at},
     },
 };
 use http_lattice_http3_wire::{
@@ -192,8 +192,8 @@ impl<E: ClientEndpoint, C: Clock> HttpClient for Http3Client<E, C> {
         )
         .await
         {
-            TimeoutResult::Value(value) => value,
-            TimeoutResult::Elapsed => Err(io::ErrorKind::TimedOut.into()),
+            Ok(value) => value,
+            Err(TimeoutError::Elapsed) => Err(io::ErrorKind::TimedOut.into()),
         }
     }
 }

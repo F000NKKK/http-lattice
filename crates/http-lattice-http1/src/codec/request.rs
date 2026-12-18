@@ -2,7 +2,7 @@ use std::{io, time::Instant};
 
 use async_lattice::{
     io::{AsyncRead, AsyncWrite},
-    runtime::timer::{Clock, TimeoutResult, timeout_at},
+    runtime::timer::{Clock, TimeoutError, timeout_at},
 };
 use http_lattice_model::{
     Headers, Method, Request, RequestTarget, Response, Version,
@@ -78,8 +78,8 @@ impl<R: AsyncRead> RequestReader<R> {
         max_body_bytes: usize,
     ) -> io::Result<Option<IncomingRequest>> {
         match timeout_at(clock, deadline, self.read(max_body_bytes)).await {
-            TimeoutResult::Value(result) => result,
-            TimeoutResult::Elapsed => {
+            Ok(result) => result,
+            Err(TimeoutError::Elapsed) => {
                 self.state = State::Failed;
                 Err(io::ErrorKind::TimedOut.into())
             }
@@ -163,8 +163,8 @@ pub async fn write_response_until(
     })
     .await
     {
-        TimeoutResult::Value(result) => result,
-        TimeoutResult::Elapsed => Err(io::ErrorKind::TimedOut.into()),
+        Ok(result) => result,
+        Err(TimeoutError::Elapsed) => Err(io::ErrorKind::TimedOut.into()),
     }
 }
 

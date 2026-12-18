@@ -40,6 +40,9 @@
 
 ## Overview
 
+The runtime-facing clients use Async and Materia 0.5.0 with the canonical
+Cap Potentia 0.1.0 capability engine in their foundation graph.
+
 HTTP Lattice separates HTTP semantics, protocol engines and I/O. The
 application chooses the transport provider, clock, TLS trust policy,
 connection admission and routing. The native profile does not require

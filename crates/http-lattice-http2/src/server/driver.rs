@@ -2,7 +2,7 @@ use std::{future::Future, io, num::NonZeroUsize, time::Instant};
 
 use async_lattice::{
     io::{AsyncRead, AsyncWrite, write_all},
-    runtime::timer::{Clock, TimeoutResult, timeout_at},
+    runtime::timer::{Clock, TimeoutError, timeout_at},
 };
 use http_lattice_model::{Request, Response};
 
@@ -122,8 +122,8 @@ pub async fn serve_sequential_until<F: Future<Output = io::Result<Response>>>(
     })
     .await
     {
-        TimeoutResult::Value(result) => result,
-        TimeoutResult::Elapsed => Err(io::ErrorKind::TimedOut.into()),
+        Ok(result) => result,
+        Err(TimeoutError::Elapsed) => Err(io::ErrorKind::TimedOut.into()),
     }
 }
 

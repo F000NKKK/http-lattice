@@ -6,7 +6,7 @@ use async_lattice::{
     io::{AsyncRead, AsyncWrite, write_all},
     runtime::{
         race::{Either, race},
-        timer::{Clock, TimeoutResult, timeout_at},
+        timer::{Clock, TimeoutError, timeout_at},
     },
 };
 use http_lattice_model::{Request, Response, semantics::authority};
@@ -107,8 +107,8 @@ impl<P: StreamProvider, C: Clock> HttpClient for Http2Client<P, C> {
         )
         .await
         {
-            TimeoutResult::Value(result) => result,
-            TimeoutResult::Elapsed => Err(io::ErrorKind::TimedOut.into()),
+            Ok(result) => result,
+            Err(TimeoutError::Elapsed) => Err(io::ErrorKind::TimedOut.into()),
         }
     }
 }

@@ -201,3 +201,12 @@ python3 scripts/check_architecture.py
 This complements, rather than replaces, existing resolved-runtime and
 protocol tests. It does not prove HTTP conformance, cancellation safety,
 transitive type identity or memory bounds at runtime.
+
+## Canonical foundation identities
+
+HTTP/1.1, HTTP/2 and HTTP/3 deadline races use Async 0.5.0's ordinary
+`Result` and map only `TimeoutError::Elapsed` to `io::ErrorKind::TimedOut`;
+the operation's own `io::Result` remains unchanged. Transport, TLS and QUIC
+use the same registry Async/Materia 0.5.0 and Cap Potentia 0.1.0 graph.
+CI rejects multiple, outdated or non-registry foundation identities.
+Pure HTTP codecs do not introduce a runtime or a capability engine.

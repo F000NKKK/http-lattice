@@ -13,6 +13,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: cargo fmt --all --check
+      - name: Check resolved Async, Materia and Cap Potentia identities
+        run: python scripts/check_architecture.py --resolved
       - run: cargo test --workspace --all-features
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo doc --workspace --all-features --no-deps
